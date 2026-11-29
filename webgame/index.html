@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>BRIDGE BLITZ — 게이트 스쿼드 슈터</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="game-shell">
+      <canvas id="game-canvas" aria-label="Bridge Blitz 게임 화면"></canvas>
+
+      <!-- Top HUD -->
+      <header id="hud" class="hidden" aria-live="polite">
+        <div class="hud-row">
+          <div class="hud-pill hud-stage">
+            <span class="hud-label">STAGE</span>
+            <strong id="hud-stage-val">1</strong>
+          </div>
+          <div class="hud-pill hud-score">
+            <span class="hud-label">SCORE</span>
+            <strong id="hud-score-val">0</strong>
+          </div>
+          <div class="hud-actions">
+            <button id="btn-mute" class="icon-btn" type="button" title="사운드 켜기/끄기" aria-label="사운드 토글">🔊</button>
+            <button id="btn-pause" class="icon-btn" type="button" title="일시정지 (P / Space)" aria-label="일시정지">⏸</button>
+          </div>
+        </div>
+
+        <div class="hud-stats">
+          <div class="stat-chip weapon-chip">
+            <span id="hud-weapon-icon">🔫</span>
+            <span id="hud-weapon-name">라이플</span>
+          </div>
+          <div class="stat-chip">
+            <span class="stat-k">DMG</span>
+            <strong id="hud-dmg-val">10</strong>
+          </div>
+          <div class="stat-chip">
+            <span class="stat-k">ROF</span>
+            <strong id="hud-rof-val">1.0x</strong>
+          </div>
+        </div>
+
+        <!-- Stage Progress / Boss HP Bar -->
+        <div id="progress-wrap">
+          <div class="progress-meta">
+            <span id="progress-label">웨이브 진행도</span>
+            <span id="progress-val">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="progress-fill"></div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Boss Warning Banner -->
+      <div id="boss-banner" class="hidden" aria-hidden="true">
+        <div class="boss-banner-inner">
+          <span class="boss-warn">⚠ WARNING ⚠</span>
+          <strong id="boss-banner-name">IRON TITAN APPROACHING</strong>
+        </div>
+      </div>
+
+      <!-- Mobile Touch Slide Indicator -->
+      <div id="touch-bar" class="hidden" aria-hidden="true">
+        <div class="touch-track">
+          <div class="touch-arrows">◀ 좌우로 슬라이드 ▶</div>
+          <div id="touch-knob"></div>
+        </div>
+      </div>
+
+      <!-- Start Overlay -->
+      <section id="overlay-start" class="overlay">
+        <div class="modal-card">
+          <div class="badge">SQUAD GATE SHOOTER</div>
+          <h1 class="game-title">BRIDGE<br /><span>BLITZ</span></h1>
+          <p class="subtitle">
+            다가오는 <strong>적 군대</strong>를 막을 것인가,<br />
+            <strong>게이트와 배럴</strong>을 쏴서 아군을 키울 것인가!
+          </p>
+
+          <div class="tips-grid">
+            <div class="tip-item">
+              <span class="tip-icon red">−5 → +8</span>
+              <div>
+                <strong>게이트 사격</strong>
+                <p>빨간 게이트도 계속 쏘면 파란 버프로 역전됩니다.</p>
+              </div>
+            </div>
+            <div class="tip-item">
+              <span class="tip-icon gold">🛢️</span>
+              <div>
+                <strong>무기 티어 진화 배럴</strong>
+                <p>배럴을 부숴 T1 라이플 → T5 로켓포까지 단계별 업그레이드!</p>
+              </div>
+            </div>
+            <div class="tip-item">
+              <span class="tip-icon cyan">◀ ▶</span>
+              <div>
+                <strong>간편한 좌우 조작</strong>
+                <p>PC: A / D 또는 ← / → · 모바일: 화면 좌우 슬라이드</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="best-row">
+            <span>최고 점수</span>
+            <strong id="start-best-score">0</strong>
+          </div>
+
+          <button id="btn-start" class="primary-btn" type="button">출격하기</button>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="overlay-pause" class="overlay hidden">
+        <div class="modal-card compact">
+          <h2>일시정지</h2>
+          <p class="subtitle">잠시 숨을 고르고 전장으로 복귀하세요.</p>
+          <div class="btn-stack">
+            <button id="btn-resume" class="primary-btn" type="button">계속하기</button>
+            <button id="btn-restart-pause" class="secondary-btn" type="button">처음부터 다시</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="overlay-gameover" class="overlay hidden">
+        <div class="modal-card">
+          <div class="badge danger">SQUAD WIPED</div>
+          <h2>작전 종료</h2>
+          <p id="gameover-reason" class="subtitle">적 군대가 방어선을 돌파했습니다.</p>
+
+          <div class="result-grid">
+            <div class="result-box">
+              <span>최종 점수</span>
+              <strong id="res-score">0</strong>
+            </div>
+            <div class="result-box">
+              <span>최고 기록</span>
+              <strong id="res-best">0</strong>
+            </div>
+            <div class="result-box">
+              <span>도달 스테이지</span>
+              <strong id="res-stage">1</strong>
+            </div>
+            <div class="result-box">
+              <span>최대 분대 수</span>
+              <strong id="res-max-squad">1</strong>
+            </div>
+            <div class="result-box">
+              <span>처치한 적</span>
+              <strong id="res-kills">0</strong>
+            </div>
+            <div class="result-box">
+              <span>보스 격파</span>
+              <strong id="res-bosses">0</strong>
+            </div>
+          </div>
+
+          <div id="new-record-tag" class="new-record hidden">🏆 NEW BEST RECORD!</div>
+
+          <button id="btn-retry" class="primary-btn" type="button">다시 도전하기</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
