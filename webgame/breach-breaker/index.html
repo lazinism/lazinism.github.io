@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>BREACH BREAKER — 도파민 틈새 공략 벽돌깨기</title>
+  <link rel="stylesheet" href="style.css?v=1.0.4" />
+</head>
+<body>
+  <div id="app">
+    <div id="game-shell">
+      <canvas id="game-canvas" aria-label="Breach Breaker 게임 화면"></canvas>
+
+      <!-- Top HUD -->
+      <header id="hud" class="hidden" aria-live="polite">
+        <div class="hud-row">
+          <div class="hud-pill hud-stage">
+            <span class="hud-label">STAGE</span>
+            <strong id="hud-stage-val">1</strong>
+          </div>
+          <div class="hud-pill hud-score">
+            <span class="hud-label">SCORE</span>
+            <strong id="hud-score-val">0</strong>
+          </div>
+          <div class="hud-pill hud-lives" title="남은 코어 라이프">
+            <span class="hud-label">LIFE</span>
+            <strong id="hud-lives-val">3</strong>
+          </div>
+          <div class="hud-actions">
+            <button id="btn-mute" class="icon-btn" type="button" title="사운드 켜기/끄기" aria-label="사운드 토글">🔊</button>
+            <button id="btn-pause" class="icon-btn" type="button" title="일시정지 (P / Space)" aria-label="일시정지">⏸</button>
+          </div>
+        </div>
+
+        <div class="hud-stats">
+          <div class="stat-chip balls-chip">
+            <span class="stat-k">BALL</span>
+            <strong id="hud-balls-val">×1</strong>
+          </div>
+          <div id="hud-combo-chip" class="stat-chip combo-chip">
+            <span class="stat-k">COMBO</span>
+            <strong id="hud-combo-val">0</strong>
+            <span id="hud-mult-val" class="mult-tag">×1</span>
+          </div>
+          <div id="hud-od-chip" class="stat-chip od-chip">
+            <div id="hud-od-fill" class="od-fill"></div>
+            <span class="stat-k">FEVER</span>
+            <strong id="hud-od-val">0%</strong>
+          </div>
+        </div>
+
+        <div id="progress-wrap">
+          <div class="progress-meta">
+            <span id="progress-label">STAGE 1 · CHIMNEY VAULT</span>
+            <span id="progress-val">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="progress-fill"></div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Stage / Breach Banner -->
+      <div id="stage-banner" class="hidden" aria-hidden="true">
+        <div class="stage-banner-inner">
+          <span id="stage-banner-sub" class="banner-sub">VAULT BREACHED!</span>
+          <strong id="stage-banner-title">STAGE 2 UNLOCKED</strong>
+        </div>
+      </div>
+
+      <!-- Mobile / Pointer Touch Slide Indicator -->
+      <div id="touch-bar" class="hidden" aria-hidden="true">
+        <div class="touch-track">
+          <div id="touch-hint" class="touch-arrows">◀ 좌우 슬라이드 · 탭하여 발사 ▶</div>
+          <div id="touch-knob"></div>
+        </div>
+      </div>
+
+      <!-- Start Overlay -->
+      <section id="overlay-start" class="overlay">
+        <a class="hub-back-link" href="../index.html">← 게임 목록</a>
+        <div class="modal-card">
+          <div class="badge">HYPER RICOCHET BREAKOUT</div>
+          <h1 class="game-title">BREACH<br /><span>BREAKER</span></h1>
+          <p class="subtitle">
+            <strong>좁은 틈새</strong>로 공을 찔러 넣으면<br />
+            봉인된 내부 금고가 <strong>와다다다</strong> 대폭발!
+          </p>
+
+          <div class="tips-grid">
+            <div class="tip-item">
+              <span class="tip-icon cyan">🎯 틈새</span>
+              <div>
+                <strong>좁은 입구 → 내부 난반사</strong>
+                <p>강화 벽 사이의 굴뚝과 측면 통로로 공을 넣어 내부를 초토화하세요.</p>
+              </div>
+            </div>
+            <div class="tip-item">
+              <span class="tip-icon gold">×3 · 💣</span>
+              <div>
+                <strong>멀티볼 분열 &amp; 코어 폭파</strong>
+                <p>금고 안쪽의 ×3 분열 프리즘·연쇄 폭탄·코어를 깨면 공 수십 개가 폭증합니다.</p>
+              </div>
+            </div>
+            <div class="tip-item">
+              <span class="tip-icon pink">◀ ▶</span>
+              <div>
+                <strong>정밀 조작 (PC &amp; 모바일)</strong>
+                <p>PC: 마우스 또는 A/D · ←/→ · Space 발사/정지<br />모바일: 좌우 슬라이드 · 탭 발사</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="best-row">
+            <span>최고 점수</span>
+            <strong id="start-best-score">0</strong>
+          </div>
+
+          <button id="btn-start" class="primary-btn" type="button">침투 개시</button>
+        </div>
+        <div id="version-tag" class="version-tag" aria-label="게임 버전">v1.0.4</div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="overlay-pause" class="overlay hidden">
+        <div class="modal-card compact">
+          <h2>일시정지</h2>
+          <p class="subtitle">잠시 숨을 고르고 금고 공략을 재개하세요.</p>
+          <div class="btn-stack">
+            <button id="btn-resume" class="primary-btn" type="button">계속하기</button>
+            <button id="btn-restart-pause" class="secondary-btn" type="button">처음부터 다시</button>
+            <a class="secondary-link" href="../index.html">← 게임 목록으로</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="overlay-gameover" class="overlay hidden">
+        <a class="hub-back-link" href="../index.html">← 게임 목록</a>
+        <div class="modal-card">
+          <div class="badge danger">BREACH TERMINATED</div>
+          <h2>작전 종료</h2>
+          <p id="gameover-reason" class="subtitle">모든 코어 라이프를 소모했습니다.</p>
+
+          <div class="result-grid">
+            <div class="result-box">
+              <span>최종 점수</span>
+              <strong id="res-score">0</strong>
+            </div>
+            <div class="result-box">
+              <span>최고 기록</span>
+              <strong id="res-best">0</strong>
+            </div>
+            <div class="result-box">
+              <span>도달 스테이지</span>
+              <strong id="res-stage">1</strong>
+            </div>
+            <div class="result-box">
+              <span>최대 동시 공</span>
+              <strong id="res-max-balls">1</strong>
+            </div>
+            <div class="result-box">
+              <span>최대 콤보</span>
+              <strong id="res-max-combo">0</strong>
+            </div>
+            <div class="result-box">
+              <span>파괴한 블록</span>
+              <strong id="res-bricks">0</strong>
+            </div>
+          </div>
+
+          <div id="new-record-tag" class="new-record hidden">🏆 NEW BEST RECORD!</div>
+
+          <button id="btn-retry" class="primary-btn" type="button">다시 도전하기</button>
+        </div>
+        <div class="version-tag" aria-label="게임 버전">v1.0.4</div>
+      </section>
+    </div>
+  </div>
+
+  <script src="audio.js?v=1.0.4"></script>
+  <script src="game.js?v=1.0.4"></script>
+</body>
+</html>
