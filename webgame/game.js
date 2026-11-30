@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const APP_VERSION = 'v1.1.3';
   const STORAGE_BEST_KEY = 'bridge_blitz_best_score_v1';
 
   const LOGICAL_W = 450;
@@ -15,8 +16,9 @@
   const MAX_PARTICLES = 130;
   const MAX_POPUPS = 24;
   const MAX_SHOCKWAVES = 14;
-  const MAX_SQUAD = 999999;
-  const MAX_BASE_DMG = 999999;
+  const MAX_SQUAD = 1e15;
+  const MAX_BASE_DMG = 1e15;
+  const OVERDRIVE_DURATION = 8.0;
 
   const WEAPON_TIERS = ['rifle', 'minigun', 'shotgun', 'laser', 'rocket'];
 
@@ -87,15 +89,15 @@
       tier: 5,
       name: '로켓포',
       icon: '🚀',
-      fireRate: 2.6,
-      dmgScale: 6.0,
-      bulletSpeed: 620,
+      fireRate: 3.2,
+      dmgScale: 5.4,
+      bulletSpeed: 860,
       color: '#fda4af',
       glow: '#f43f5e',
       pellets: 1,
-      spread: 0.02,
+      spread: 0.018,
       pierce: 1,
-      splash: 74,
+      splash: 118,
     },
   };
 
@@ -118,9 +120,22 @@
   function formatCompact(n) {
     const abs = Math.abs(n);
     const sign = n < 0 ? '-' : '';
-    if (abs >= 1000000) return `${sign}${(abs / 1000000).toFixed(2)}M`;
-    if (abs >= 10000) return `${sign}${(abs / 1000).toFixed(1)}K`;
-    return Math.round(n).toLocaleString();
+    if (abs < 10000) return Math.round(n).toLocaleString();
+    const units = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi'];
+    let val = abs;
+    let u = 0;
+    while (val >= 999.95 && u < units.length - 1) {
+      val /= 1000;
+      u++;
+    }
+    if (val >= 1000) return `${sign}${abs.toExponential(1)}`;
+    const decimals = val >= 100 ? 0 : val >= 10 ? 1 : 2;
+    return `${sign}${val.toFixed(decimals)}${units[u]}`;
+  }
+
+  // Sub-linear squad growth chunk: feels impactful at every size without exploding to trillions!
+  function getSquadChunk(sq) {
+    return Math.max(4, Math.round(Math.pow(Math.max(1, sq), 0.72) * 1.15));
   }
 
   function getEstimatedPlayerDPS() {
@@ -134,6 +149,42 @@
   function getStageScaleMult() {
     const progress = clamp(state.stageTime / Math.max(1, state.stageDuration), 0, 1);
     return Math.pow(2.55, state.stage - 1) * (1 + progress * 0.5);
+  }
+
+  function updateDirector(dt) {
+    const dir = state.director;
+    dir.recentLoss = Math.max(0, dir.recentLoss - dt * 0.085);
+    dir.cleanStreak += dt;
+
+    const progress = clamp(state.stageTime / Math.max(1, state.stageDuration), 0, 1);
+    const expectedDps = 420 * Math.pow(2.9, state.stage - 1) * (0.65 + progress * 0.9);
+    const dpsRatio = clamp(getEstimatedPlayerDPS() / Math.max(1, expectedDps), 0.25, 4.0);
+    const powerScore = Math.log2(dpsRatio) * 0.42; // -0.84 .. +0.84
+    const streakBonus = clamp((dir.cleanStreak - 8) / 28, 0, 0.35);
+    const fragilePenalty =
+      state.stage >= 2 && state.player.squad <= 10
+        ? 0.55
+        : state.player.squad <= 4
+          ? 0.45
+          : 0;
+    const lossPenalty = clamp(dir.recentLoss * 0.85, 0, 1.05);
+
+    const targetPressure = clamp(powerScore + streakBonus - lossPenalty - fragilePenalty, -1.0, 1.0);
+    dir.pressure += (targetPressure - dir.pressure) * Math.min(1, dt * 0.65);
+  }
+
+  function getDirectorMods() {
+    const p = state.director.pressure;
+    return {
+      pressure: p,
+      enemyHpMult: p < 0 ? 1 + p * 0.28 : 1 + p * 0.18,
+      enemySpeedMult: p < 0 ? 1 + p * 0.08 : 1 + p * 0.05,
+      bossHpMult: p < 0 ? 1 + p * 0.18 : 1 + p * 0.12,
+      enemyCountDelta: Math.round(p * 1.8),
+      gateCostMult: p < 0 ? 1 + p * 0.22 : 1 + p * 0.14,
+      recoveryMode: p <= -0.25,
+      challengeMode: p >= 0.35,
+    };
   }
 
   const BOSS_NAMES = [
@@ -156,6 +207,8 @@
   const hudWeaponNameEl = document.getElementById('hud-weapon-name');
   const hudDmgEl = document.getElementById('hud-dmg-val');
   const hudRofEl = document.getElementById('hud-rof-val');
+  const hudRofChipEl = document.getElementById('hud-rof-chip');
+  const hudRofFillEl = document.getElementById('hud-rof-fill');
   const progressWrapEl = document.getElementById('progress-wrap');
   const progressLabelEl = document.getElementById('progress-label');
   const progressValEl = document.getElementById('progress-val');
@@ -171,6 +224,9 @@
   const overlayGameOver = document.getElementById('overlay-gameover');
 
   const startBestEl = document.getElementById('start-best-score');
+  document.querySelectorAll('.version-tag').forEach((el) => {
+    el.textContent = APP_VERSION;
+  });
   const resScoreEl = document.getElementById('res-score');
   const resBestEl = document.getElementById('res-best');
   const resStageEl = document.getElementById('res-stage');
@@ -254,6 +310,13 @@
     nextPairId: 1,
     bossSupportTimer: 0,
     weaponBarrelCooldown: 0,
+
+    // Adaptive Difficulty Director (-1: Comeback Assist, 0: Balanced, +1: Escalated Challenge)
+    director: {
+      pressure: 0,
+      recentLoss: 0,
+      cleanStreak: 0,
+    },
 
     // Player Squad
     player: {
@@ -426,6 +489,9 @@
     state.waveIndex = 0;
     state.bossSupportTimer = 0;
     state.weaponBarrelCooldown = 10;
+    state.director.pressure = 0;
+    state.director.recentLoss = 0;
+    state.director.cleanStreak = 0;
 
     state.player.x = LANE_MID_X;
     state.player.y = state.logicalH - 134;
@@ -532,9 +598,22 @@
     const overMult = getWeaponOverclockMult(p.weaponTier);
     const tierPowerRatio = (w.fireRate * w.dmgScale) / 5.4;
     const shownDmg = Math.round(p.baseDmg * tierPowerRatio * overMult);
-    const rofDisplay = p.overdriveTimer > 0 ? p.rofMult * 1.65 : p.rofMult;
+    const isOverdrive = p.overdriveTimer > 0;
+    const rofDisplay = isOverdrive ? p.rofMult * 1.65 : p.rofMult;
     setTextCached('dmg', hudDmgEl, formatCompact(shownDmg));
     setTextCached('rof', hudRofEl, `${rofDisplay.toFixed(1)}x`);
+
+    if (hudCache.overdriveActive !== isOverdrive) {
+      hudCache.overdriveActive = isOverdrive;
+      hudRofChipEl.classList.toggle('overdrive-active', isOverdrive);
+    }
+    const odPct = isOverdrive
+      ? `${(Math.round(clamp(p.overdriveTimer / OVERDRIVE_DURATION, 0, 1) * 200) / 2).toFixed(1)}%`
+      : '0%';
+    if (hudCache.odWidth !== odPct) {
+      hudCache.odWidth = odPct;
+      hudRofFillEl.style.width = odPct;
+    }
 
     const isBoss = Boolean(state.bossActive && state.bossEntity && state.bossEntity.hp > 0);
     if (hudCache.bossMode !== isBoss) {
@@ -572,6 +651,62 @@
   }
 
   // Entity Factories
+  function getGateSpeed() {
+    return Math.min(126, 74 + (state.stage - 1) * 5.5);
+  }
+
+  function getSafeGateSpawnY(side, baseY = -70) {
+    let y = baseY;
+    const minX = side === 'right' ? LANE_MID_X - 8 : ROAD_LEFT;
+    const maxX = side === 'left' ? LANE_MID_X + 8 : ROAD_RIGHT;
+    for (let i = 0; i < state.enemies.length; i++) {
+      const e = state.enemies[i];
+      if (e.type === 'boss') continue;
+      if (e.x + e.r >= minX && e.x - e.r <= maxX && e.y < 140) {
+        y = Math.min(y, e.y - e.r - 120 - 64);
+      }
+    }
+    for (let i = 0; i < state.barrels.length; i++) {
+      const bar = state.barrels[i];
+      if (bar.x + bar.r >= minX && bar.x - bar.r <= maxX && bar.y < 160) {
+        y = Math.min(y, bar.y - bar.r - 110 - 64);
+      }
+    }
+    for (let i = 0; i < state.gates.length; i++) {
+      const g = state.gates[i];
+      if (g.triggered) continue;
+      if (g.x + g.w >= minX && g.x <= maxX && g.y < 140) {
+        y = Math.min(y, g.y - 120 - 64);
+      }
+    }
+    return y;
+  }
+
+  function getSafeBarrelSpawnY(x, baseY = -54, r = 28) {
+    let y = baseY;
+    for (let i = 0; i < state.gates.length; i++) {
+      const g = state.gates[i];
+      if (g.triggered) continue;
+      if (x + r + 10 >= g.x && x - r - 10 <= g.x + g.w && g.y < 180) {
+        y = Math.min(y, g.y - r - 115);
+      }
+    }
+    for (let i = 0; i < state.barrels.length; i++) {
+      const bar = state.barrels[i];
+      if (Math.abs(x - bar.x) < r + bar.r + 24 && bar.y < 140) {
+        y = Math.min(y, bar.y - r - bar.r - 45);
+      }
+    }
+    for (let i = 0; i < state.enemies.length; i++) {
+      const e = state.enemies[i];
+      if (e.type === 'boss') continue;
+      if (Math.abs(x - e.x) < r + e.r + 22 && e.y < 120) {
+        y = Math.min(y, e.y - r - e.r - 75);
+      }
+    }
+    return y;
+  }
+
   function createGate(opts) {
     const halfW = ROAD_W * 0.5 - 5;
     const x = opts.side === 'left' ? ROAD_LEFT + 3 : ROAD_LEFT + ROAD_W * 0.5 + 2;
@@ -581,18 +716,19 @@
     } else if (opts.kind === 'dmg') {
       defaultMax = Math.max(16 + state.stage * 4, Math.round(state.player.baseDmg * 0.55 + state.stage * 4));
     } else if (opts.kind === 'rof') {
-      defaultMax = 40;
+      defaultMax = Math.max(40, Math.round(state.player.rofMult * 20 + 20));
     } else {
-      defaultMax = Math.max(36 + state.stage * 8, Math.round(state.player.squad * 0.65 + 15));
+      defaultMax = Math.max(30 + state.stage * 6, Math.round(getSquadChunk(state.player.squad) * 2.2 + 12));
     }
+    const spawnY = opts.y !== undefined ? opts.y : getSafeGateSpawnY(opts.side, -70);
     return {
       pairId: opts.pairId || 0,
       side: opts.side,
       x,
-      y: opts.y ?? -70,
+      y: spawnY,
       w: halfW,
       h: 64,
-      vy: opts.vy ?? Math.min(165, 90 + (state.stage - 1) * 9),
+      vy: opts.vy ?? getGateSpeed(),
       kind: opts.kind, // 'squad_add' | 'squad_mul' | 'rof' | 'dmg'
       value: opts.value,
       maxValue: opts.maxValue ?? defaultMax,
@@ -606,11 +742,13 @@
   }
 
   function createBarrel(opts) {
+    const r = opts.r ?? 28;
+    const spawnY = getSafeBarrelSpawnY(opts.x, opts.y ?? -54, r);
     return {
       x: opts.x,
-      y: opts.y ?? -54,
-      r: opts.r ?? 28,
-      vy: opts.vy ?? Math.min(155, 86 + (state.stage - 1) * 8),
+      y: spawnY,
+      r,
+      vy: opts.vy ?? getGateSpeed(),
       hp: opts.hp,
       maxHp: opts.hp,
       rewardType: opts.rewardType, // 'weapon_tier' | 'squad' | 'overdrive' | 'shield' | 'bomb'
@@ -630,64 +768,70 @@
     const sq = state.player.squad;
     const stageMult = getStageScaleMult();
     const dps = getEstimatedPlayerDPS();
+    const dm = getDirectorMods();
     const isOpening = stg === 1 && state.waveIndex <= 2;
 
-    // Gentle onboarding on Stage 1 Waves 1-2, then tight tension from Wave 3+ through late game!
-    const baseGruntStage = 17 * stageMult;
-    const adaptiveGrunt = dps * (0.125 + Math.min(0.055, stgIdx * 0.013));
+    // Gentle onboarding on Stage 1 Waves 1-2, fair tension Stages 2-4, real escalation on Stage 5+!
+    const baseGruntStage = 16 * stageMult;
+    const lateStageExtra = stg >= 5 ? (stg - 4) * 0.016 : 0;
+    const rocketResist = stg >= 5 && state.player.weaponTier >= 5 ? 1.18 : 1.0;
+    const adaptiveGrunt = dps * (0.072 + Math.min(0.036, stgIdx * 0.007) + lateStageExtra) * rocketResist;
     let gruntHpBase;
     if (isOpening) {
       gruntHpBase = baseGruntStage;
     } else if (stg === 1) {
-      const ramp = clamp((state.waveIndex - 2) / 3, 0.32, 0.66);
-      gruntHpBase = Math.max(baseGruntStage, baseGruntStage * 0.35 + adaptiveGrunt * ramp);
+      const ramp = clamp((state.waveIndex - 2) / 3, 0.35, 0.7);
+      gruntHpBase = Math.max(baseGruntStage, baseGruntStage * 0.3 + adaptiveGrunt * ramp) * dm.enemyHpMult;
     } else {
-      gruntHpBase = Math.max(baseGruntStage * 1.1, baseGruntStage * 0.3 + adaptiveGrunt * 0.8);
+      gruntHpBase = Math.max(baseGruntStage * 0.9, baseGruntStage * 0.25 + adaptiveGrunt * 0.85) * dm.enemyHpMult;
     }
 
     const hpMult = opts.hpMult || 1;
+    const spdMult = isOpening ? 1 : dm.enemySpeedMult;
     let hp, r, speed, power, score, color, accent;
 
+    const gateSpd = getGateSpeed();
     if (type === 'runner') {
-      hp = Math.round(gruntHpBase * 0.72 * hpMult);
+      hp = Math.round(gruntHpBase * 0.7 * hpMult);
       r = 12;
-      speed = Math.min(205, (isOpening ? 110 : 120) + stgIdx * 10);
-      power = stg === 1 ? 1 : Math.max(1, Math.round(sq * 0.016 + stgIdx * 0.7));
+      speed = Math.max(gateSpd + 28, Math.min(222, ((isOpening ? 108 : 115) + stgIdx * 9) * spdMult));
+      power = stg === 1 ? 1 : Math.max(1, Math.round(sq * 0.018 + stgIdx * 0.6));
       score = 20 * stg;
       color = '#fb923c';
       accent = '#fed7aa';
     } else if (type === 'heavy') {
-      hp = Math.round(gruntHpBase * 3.8 * hpMult);
+      hp = Math.round(gruntHpBase * 3.2 * hpMult);
       r = 21;
-      speed = Math.min(140, 76 + stgIdx * 6.5);
-      power = stg === 1 ? 3 : Math.max(3, Math.round(sq * 0.05 + stg * 1.6));
+      speed = Math.max(gateSpd + 6, Math.min(156, (80 + stgIdx * 6) * spdMult));
+      power = stg === 1 ? 3 : Math.max(3, Math.round(sq * 0.05 + stg * 1.4));
       score = 65 * stg;
       color = '#c026d3';
       accent = '#f5d0fe';
     } else if (type === 'elite') {
-      hp = Math.round(gruntHpBase * 9.2 * hpMult);
+      hp = Math.round(gruntHpBase * 7.2 * hpMult);
       r = 27;
-      speed = Math.min(120, 69 + stgIdx * 5.5);
-      power = Math.max(7, Math.round(sq * 0.095 + stg * 3));
+      speed = Math.max(gateSpd + 4, Math.min(146, (78 + stgIdx * 5.8) * spdMult));
+      power = Math.max(6, Math.round(sq * 0.095 + stg * 2.5));
       score = 180 * stg;
       color = '#ea580c';
       accent = '#fde047';
     } else if (type === 'boss') {
-      // Calibrated against ~17.5s bridge travel time for a thrilling close finish
-      const stageBossFloor = 2150 * Math.pow(2.8, stgIdx);
-      const dpsBossTarget = dps * (11.4 + Math.min(3.8, stgIdx * 0.65));
-      hp = Math.round(Math.max(stageBossFloor, dpsBossTarget) * hpMult);
+      // Calibrated against ~17.5s bridge travel time + continued Stage 5+ escalation
+      const stageBossFloor = 1650 * Math.pow(2.6, stgIdx);
+      const lateBossExtra = stg >= 5 ? (stg - 4) * 0.7 : 0;
+      const dpsBossTarget = dps * (9.0 + Math.min(3.0, stgIdx * 0.5) + lateBossExtra);
+      hp = Math.round(Math.max(stageBossFloor, dpsBossTarget) * dm.bossHpMult * hpMult);
       r = 56;
-      speed = Math.min(64, 37 + stgIdx * 3.8);
-      power = Math.max(22, Math.round(sq * 0.36 + stg * 8));
+      speed = Math.min(70, (35 + stgIdx * 3.2) * spdMult);
+      power = Math.max(20, Math.round(sq * 0.36 + stg * 7));
       score = 1000 * stg;
       color = '#e11d48';
       accent = '#fda4af';
     } else {
       hp = Math.round(gruntHpBase * hpMult);
       r = 14;
-      speed = Math.min(168, (isOpening ? 84 : 93) + stgIdx * 9);
-      power = stg === 1 ? 1 : Math.max(1, Math.round(sq * 0.016 + stgIdx * 0.5));
+      speed = Math.max(gateSpd + 10, Math.min(186, ((isOpening ? 84 : 90) + stgIdx * 8) * spdMult));
+      power = stg === 1 ? 1 : Math.max(1, Math.round(sq * 0.018 + stgIdx * 0.5));
       score = 15 * stg;
       color = '#f43f5e';
       accent = '#fecdd3';
@@ -741,8 +885,22 @@
 
   function spawnEnemyPack(centerX, startY, count, spreadX, mixHeavy = false, laneBounds = null) {
     const stg = state.stage;
+    const dm = getDirectorMods();
     const minX = laneBounds ? laneBounds.minX : ROAD_LEFT + 22;
     const maxX = laneBounds ? laneBounds.maxX : ROAD_RIGHT - 22;
+    const eliteChance = clamp(0.42 + (stg - 3) * 0.12 + (dm.challengeMode ? 0.18 : dm.recoveryMode ? -0.22 : 0), 0.15, 0.85);
+    const heavyRandom = clamp(0.15 + (dm.challengeMode ? 0.08 : dm.recoveryMode ? -0.07 : 0), 0.05, 0.28);
+
+    // Ensure pack spawns cleanly behind any active gate overlapping its lane (zero spawn overlap!)
+    let safeStartY = startY;
+    for (let gIdx = 0; gIdx < state.gates.length; gIdx++) {
+      const g = state.gates[gIdx];
+      if (g.triggered) continue;
+      if (maxX >= g.x - 16 && minX <= g.x + g.w + 16 && g.y < 220) {
+        safeStartY = Math.min(safeStartY, g.y - 165);
+      }
+    }
+
     for (let i = 0; i < count; i++) {
       const col = i % 4;
       const row = Math.floor(i / 4);
@@ -750,16 +908,16 @@
       const oy = -row * 26 + rand(-5, 5);
       let type = 'grunt';
       if (mixHeavy && i === 0) {
-        type = stg >= 3 && Math.random() < 0.45 + Math.min(0.35, (stg - 3) * 0.12) ? 'elite' : 'heavy';
-      } else if (stg >= 4 && i === 1 && mixHeavy) {
+        type = stg >= 3 && Math.random() < eliteChance ? 'elite' : 'heavy';
+      } else if (stg >= 4 && i === 1 && mixHeavy && !dm.recoveryMode) {
         type = 'heavy';
-      } else if (stg >= 2 && Math.random() < 0.25) {
+      } else if (stg >= 2 && Math.random() < 0.24) {
         type = 'runner';
-      } else if (stg >= 3 && Math.random() < 0.16) {
+      } else if (stg >= 3 && Math.random() < heavyRandom) {
         type = 'heavy';
       }
       const x = clamp(centerX + ox, minX, maxX);
-      state.enemies.push(createEnemy({ type, x, y: startY + oy }));
+      state.enemies.push(createEnemy({ type, x, y: safeStartY + oy }));
     }
   }
 
@@ -801,8 +959,12 @@
     const nextTier = state.player.weaponTier + 1;
     const meta = getWeaponUpgradeMeta(nextTier);
     const dps = getEstimatedPlayerDPS();
+    const dm = getDirectorMods();
     const stageFloor = 78 * getStageScaleMult();
-    const hp = Math.round(Math.max(stageFloor, dps * (0.98 + Math.min(0.55, (nextTier - 2) * 0.07))));
+    const catchUpDiscount = state.player.weaponTier < state.stage ? 0.84 : 1.0;
+    const hp = Math.round(
+      Math.max(stageFloor, dps * (0.98 + Math.min(0.55, (nextTier - 2) * 0.07))) * dm.gateCostMult * catchUpDiscount
+    );
     return createBarrel({
       x,
       y,
@@ -817,20 +979,31 @@
   function pickUtilityBarrel(x, y) {
     const roll = Math.random();
     const dps = getEstimatedPlayerDPS();
-    const baseHp = Math.round(Math.max(70 * getStageScaleMult(), dps * 0.95));
-    if (roll < 0.36) {
-      const amt = Math.max(6, Math.round(state.player.squad * 0.22 + state.stage * 3));
+    const dm = getDirectorMods();
+    const baseHp = Math.round(Math.max(70 * getStageScaleMult(), dps * 0.95) * dm.gateCostMult);
+
+    // Adaptive reward weights: rescue Squad/Shield/Bomb when hurting, aggressive Overdrive/Bomb when strong
+    const wSquad = dm.recoveryMode ? 0.46 : dm.challengeMode ? 0.28 : 0.36;
+    const wOverdrive = dm.recoveryMode ? 0.14 : dm.challengeMode ? 0.34 : 0.24;
+    const wShield = dm.recoveryMode ? 0.26 : dm.challengeMode ? 0.14 : 0.2;
+
+    if (roll < wSquad) {
+      const rescueBonus = dm.recoveryMode ? 1.38 : 1.0;
+      const amt = Math.max(
+        dm.recoveryMode ? 8 : 6,
+        Math.round((getSquadChunk(state.player.squad) * 1.15 + state.stage * 3.5) * rescueBonus)
+      );
       return createBarrel({
         x,
         y,
-        hp: baseHp,
+        hp: Math.round(baseHp * (dm.recoveryMode ? 0.85 : 1.0)),
         rewardType: 'squad',
         amount: amt,
         label: `+${formatCompact(amt)} 분대`,
         icon: '👥',
         accent: '#38bdf8',
       });
-    } else if (roll < 0.6) {
+    } else if (roll < wSquad + wOverdrive) {
       return createBarrel({
         x,
         y,
@@ -840,13 +1013,13 @@
         icon: '⚡',
         accent: '#facc15',
       });
-    } else if (roll < 0.8) {
+    } else if (roll < wSquad + wOverdrive + wShield) {
       return createBarrel({
         x,
         y,
-        hp: Math.round(baseHp * 0.92),
+        hp: Math.round(baseHp * 0.9),
         rewardType: 'shield',
-        amount: 5,
+        amount: dm.recoveryMode ? 6 : 5,
         label: '방어막',
         icon: '🛡️',
         accent: '#34d399',
@@ -870,11 +1043,13 @@
     const sq = state.player.squad;
     const dps = getEstimatedPlayerDPS();
     const stageMult = getStageScaleMult();
+    const dm = getDirectorMods();
     const isEarlyStage1 = stg === 1 && state.waveIndex <= 2;
     const pattern = state.waveIndex % 5;
 
-    const gateStepHp = Math.round(Math.max(16 * stageMult, dps * 0.16));
-    const squadStep = Math.max(1, Math.round(sq * 0.04));
+    const gateStepHp = Math.round(Math.max(16 * stageMult, dps * 0.16) * dm.gateCostMult);
+    const sqChunk = getSquadChunk(sq);
+    const squadStep = Math.max(1, Math.round(sqChunk * (dm.recoveryMode ? 0.26 : 0.18)));
     const dmgStep = Math.max(1, Math.round(state.player.baseDmg * 0.04));
 
     // Pattern 1 & 3: Classic Dilemma — Shootable Gate on one lane vs Staggered Enemy Army on the other!
@@ -885,19 +1060,22 @@
 
       const roll = Math.random();
       let gateCfg;
-      if (roll < 0.54) {
-        const negVal = isEarlyStage1
+      if (roll < (dm.recoveryMode ? 0.68 : 0.54)) {
+        // When hurting, occasionally offer an immediate blue rescue reinforcement gate!
+        const startVal = isEarlyStage1
           ? -randInt(3, 5)
-          : -Math.max(5, Math.round(sq * rand(0.14, 0.24)));
+          : dm.recoveryMode && Math.random() < 0.55
+            ? Math.max(4, Math.round(sqChunk * rand(0.6, 1.0) + stg * 2))
+            : -Math.max(5, Math.round(sqChunk * rand(dm.challengeMode ? 0.85 : 0.65, dm.challengeMode ? 1.3 : 1.0)));
         gateCfg = {
           side: gateSide,
           kind: 'squad_add',
-          value: negVal,
+          value: startVal,
           step: squadStep,
           hpPerStep: gateStepHp,
         };
-      } else if (roll < 0.8) {
-        const startDmg = Math.max(3, Math.round(state.player.baseDmg * 0.12 + stg * 2));
+      } else if (roll < 0.82) {
+        const startDmg = Math.max(3, Math.round(state.player.baseDmg * (dm.recoveryMode ? 0.16 : 0.12) + stg * 2));
         gateCfg = {
           side: gateSide,
           kind: 'dmg',
@@ -906,11 +1084,13 @@
           hpPerStep: Math.round(gateStepHp * 1.45),
         };
       } else {
+        const rofBonus = Math.round(Math.max(0, state.player.rofMult - 1) * 7);
+        const rofStep = Math.max(3, Math.round(state.player.rofMult * 1.6));
         gateCfg = {
           side: gateSide,
           kind: 'rof',
-          value: randInt(12, 18),
-          step: 3,
+          value: randInt(dm.recoveryMode ? 15 : 12, dm.recoveryMode ? 22 : 18) + rofBonus,
+          step: rofStep,
           hpPerStep: Math.round(gateStepHp * 1.35),
         };
       }
@@ -918,19 +1098,20 @@
       state.gates.push(createGate(gateCfg));
 
       // Stagger enemies further behind the gate so player has clear time to shoot & switch lanes
-      const enemyCount = isEarlyStage1 ? randInt(5, 7) : Math.min(22, randInt(7, 10) + stg * 2);
-      const enemyStartY = stg === 1 ? -135 : -90;
+      const baseCount = isEarlyStage1 ? randInt(5, 7) : randInt(6, 9) + Math.min(8, stg);
+      const enemyCount = clamp(baseCount + (isEarlyStage1 ? 0 : dm.enemyCountDelta), 4, 20);
+      const enemyStartY = stg === 1 ? -135 : -105;
       const armyBounds = gateLeft
         ? { minX: LANE_MID_X + 20, maxX: ROAD_RIGHT - 20 }
         : { minX: ROAD_LEFT + 20, maxX: LANE_MID_X - 20 };
       spawnEnemyPack(armyX, enemyStartY, enemyCount, 120, stg >= 2 || pattern === 3, armyBounds);
 
-      // On Stage 4+, send a small harassing squad behind the gate lane too!
-      if (stg >= 4) {
+      // On Stage 4+ (outside recovery mode), send a harassing squad far behind the gate lane
+      if (stg >= 4 && !dm.recoveryMode) {
         const gateBounds = gateLeft
           ? { minX: ROAD_LEFT + 20, maxX: LANE_MID_X - 20 }
           : { minX: LANE_MID_X + 20, maxX: ROAD_RIGHT - 20 };
-        spawnEnemyPack(gateLeft ? LANE_LEFT_X : LANE_RIGHT_X, -205, 4 + Math.min(6, stg), 100, stg >= 5, gateBounds);
+        spawnEnemyPack(gateLeft ? LANE_LEFT_X : LANE_RIGHT_X, -300, 4 + Math.min(6, stg), 100, stg >= 5, gateBounds);
       }
       return;
     }
@@ -942,41 +1123,50 @@
       const highRiskSide = flipLeft ? 'left' : 'right';
       const safeSide = flipLeft ? 'right' : 'left';
 
-      const useMul = Math.random() < 0.45;
+      const twinY = getSafeGateSpawnY('both', -70);
+      const useMul = Math.random() < (dm.recoveryMode ? 0.32 : 0.22);
+      const mulCostMult = 1.7 + Math.min(1.0, (stg - 1) * 0.12);
       const highRiskGate = useMul
         ? createGate({
             pairId: pid,
             side: highRiskSide,
+            y: twinY,
             kind: 'squad_mul',
             value: 1,
             step: 1,
-            hpPerStep: Math.round(Math.max(125 * stageMult, dps * 1.55)),
+            hpPerStep: Math.round(Math.max(125 * stageMult, dps * mulCostMult) * dm.gateCostMult),
           })
         : createGate({
             pairId: pid,
             side: highRiskSide,
+            y: twinY,
             kind: 'squad_add',
             value: isEarlyStage1
               ? -randInt(4, 6)
-              : -Math.max(6, Math.round(sq * rand(0.18, 0.28))),
-            step: Math.max(2, Math.round(sq * 0.06)),
+              : dm.recoveryMode
+                ? Math.max(5, Math.round(sqChunk * 0.85 + stg * 2))
+                : -Math.max(6, Math.round(sqChunk * rand(0.8, 1.25))),
+            step: Math.max(2, Math.round(sqChunk * 0.28)),
             hpPerStep: gateStepHp,
           });
 
       const safeKind = Math.random() < 0.5 ? 'rof' : 'dmg';
+      const rofBonus = Math.round(Math.max(0, state.player.rofMult - 1) * 7);
+      const rofStep = Math.max(3, Math.round(state.player.rofMult * 1.6));
       const safeGate = createGate({
         pairId: pid,
         side: safeSide,
+        y: twinY,
         kind: safeKind,
-        value: safeKind === 'rof' ? 14 : Math.max(3, Math.round(state.player.baseDmg * 0.14 + stg * 2)),
-        step: safeKind === 'rof' ? 3 : dmgStep,
+        value: safeKind === 'rof' ? 14 + rofBonus : Math.max(3, Math.round(state.player.baseDmg * 0.14 + stg * 2)),
+        step: safeKind === 'rof' ? rofStep : dmgStep,
         hpPerStep: Math.round(gateStepHp * 1.45),
       });
 
       state.gates.push(highRiskGate, safeGate);
 
-      const vanguardCount = stg === 1 ? 3 : Math.min(14, 4 + stg * 2);
-      spawnEnemyPack(LANE_MID_X, stg === 1 ? -215 : -170, vanguardCount, 240, stg >= 3);
+      const vanguardCount = clamp((stg === 1 ? 3 : 4 + stg * 2) + dm.enemyCountDelta, 2, 16);
+      spawnEnemyPack(LANE_MID_X, stg === 1 ? -290 : -260, vanguardCount, 240, stg >= 3);
       return;
     }
 
@@ -989,15 +1179,16 @@
       const barrel = canSpawnWeaponBarrel() ? pickWeaponBarrel(bx, -48) : pickUtilityBarrel(bx, -48);
       state.barrels.push(barrel);
 
-      if (stg >= 2 && Math.random() < 0.45) {
+      if ((stg >= 2 || dm.recoveryMode) && Math.random() < (dm.recoveryMode ? 0.65 : 0.45)) {
         state.barrels.push(pickUtilityBarrel(bx, -145));
       }
 
-      const enemyCount = stg === 1 ? randInt(6, 8) : Math.min(22, randInt(8, 11) + stg * 2);
+      const baseCount = stg === 1 ? randInt(6, 8) : randInt(7, 10) + Math.min(8, stg);
+      const enemyCount = clamp(baseCount + dm.enemyCountDelta, 4, 20);
       const armyBounds = barrelLeft
         ? { minX: LANE_MID_X + 20, maxX: ROAD_RIGHT - 20 }
         : { minX: ROAD_LEFT + 20, maxX: LANE_MID_X - 20 };
-      spawnEnemyPack(ex, stg === 1 ? -130 : -85, enemyCount, 120, stg >= 2, armyBounds);
+      spawnEnemyPack(ex, stg === 1 ? -130 : -100, enemyCount, 120, stg >= 2, armyBounds);
       return;
     }
 
@@ -1006,7 +1197,7 @@
       ? pickWeaponBarrel(LANE_MID_X, -42)
       : pickUtilityBarrel(LANE_MID_X, -42);
     state.barrels.push(centerBarrel);
-    const flankCount = stg === 1 ? 4 : Math.min(12, 4 + stg * 2);
+    const flankCount = clamp((stg === 1 ? 4 : 4 + stg * 2) + Math.round(dm.enemyCountDelta * 0.5), 3, 14);
     const flankY = stg === 1 ? -145 : -105;
     spawnEnemyPack(LANE_LEFT_X - 10, flankY, flankCount, 95, stg >= 3, { minX: ROAD_LEFT + 20, maxX: LANE_MID_X - 20 });
     spawnEnemyPack(LANE_RIGHT_X + 10, flankY, flankCount, 95, stg >= 2, { minX: LANE_MID_X + 20, maxX: ROAD_RIGHT - 20 });
@@ -1053,8 +1244,8 @@
       maxStreams = 3;
       streamFactor = 0.6;
     } else if (w.id === 'rocket') {
-      maxStreams = 4;
-      streamFactor = 0.7;
+      maxStreams = 5;
+      streamFactor = 0.8;
     } else if (w.id === 'minigun') {
       maxStreams = 5;
       streamFactor = 0.85;
@@ -1121,6 +1312,9 @@
       spawnPopup(popupX, popupY, `+${formatCompact(diff)} 분대`, '#38bdf8', 18);
       spawnParticles(p.x, p.y, '#38bdf8', 12, 140, 3.5);
     } else if (diff < 0) {
+      const lossRatio = Math.abs(diff) / Math.max(1, prev);
+      state.director.recentLoss = Math.min(1.5, state.director.recentLoss + lossRatio * 1.15);
+      state.director.cleanStreak = 0;
       spawnPopup(popupX, popupY, `-${formatCompact(Math.abs(diff))}`, '#fb7185', 18);
       spawnParticles(p.x, p.y, '#fb7185', 10, 120, 3.5);
       p.hitFlash = 0.22;
@@ -1161,7 +1355,7 @@
       spawnParticles(p.x, p.y, '#fbbf24', 14, 150, 3.8);
     } else if (gate.kind === 'rof') {
       sfx.playGatePass(true);
-      p.rofMult = Math.min(5.0, +(p.rofMult + gate.value / 100).toFixed(2));
+      p.rofMult = Math.min(999, +(p.rofMult + gate.value / 100).toFixed(2));
       spawnPopup(cx, cy, `연사 +${gate.value}%`, '#34d399', 18);
       spawnParticles(p.x, p.y, '#34d399', 14, 150, 3.8);
     }
@@ -1197,8 +1391,8 @@
     } else if (barrel.rewardType === 'squad') {
       modifySquad(barrel.amount, barrel.x, barrel.y);
     } else if (barrel.rewardType === 'overdrive') {
-      p.overdriveTimer = Math.max(p.overdriveTimer, 8.0);
-      spawnPopup(barrel.x, barrel.y, '⚡ 연사 폭주 8초!', '#facc15', 19);
+      p.overdriveTimer = Math.max(p.overdriveTimer, OVERDRIVE_DURATION);
+      spawnPopup(barrel.x, barrel.y, `⚡ 연사 폭주 ${OVERDRIVE_DURATION}초!`, '#facc15', 19);
       addFlash('#facc15', 0.2);
     } else if (barrel.rewardType === 'shield') {
       p.shield = Math.min(12, p.shield + barrel.amount);
@@ -1274,7 +1468,7 @@
     }
 
     // Stage Clear Rewards & Breather before next stage
-    const bonusSquad = Math.max(6 + state.stage * 2, Math.round(state.player.squad * 0.22));
+    const bonusSquad = Math.max(6 + state.stage * 2, Math.round(getSquadChunk(state.player.squad) * 1.1));
     modifySquad(bonusSquad, state.player.x, state.player.y - 52);
     state.stage++;
     state.stageTime = 0;
@@ -1302,7 +1496,11 @@
     if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - dt);
     if (p.badgePop > 0) p.badgePop = Math.max(0, p.badgePop - dt);
     if (p.overdriveTimer > 0) p.overdriveTimer = Math.max(0, p.overdriveTimer - dt);
-    if (state.weaponBarrelCooldown > 0) state.weaponBarrelCooldown = Math.max(0, state.weaponBarrelCooldown - dt);
+    if (state.weaponBarrelCooldown > 0) {
+      const cdRate = p.weaponTier < state.stage ? 1.45 : 1.0;
+      state.weaponBarrelCooldown = Math.max(0, state.weaponBarrelCooldown - dt * cdRate);
+    }
+    updateDirector(dt);
 
     // Keyboard horizontal movement
     const moveDir = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
@@ -1329,7 +1527,7 @@
         startBossPhase();
       } else if (state.waveTimer <= 0) {
         spawnWave();
-        state.waveTimer = Math.max(2.35, 3.65 - (state.stage - 1) * 0.22);
+        state.waveTimer = Math.max(1.75, 3.65 - (state.stage - 1) * 0.21);
       }
     } else {
       if (state.bossWarningTimer > 0) {
@@ -1373,18 +1571,33 @@
         const hitR = e.r + b.r;
         if (dx * dx + dy * dy <= hitR * hitR) {
           if (b.splash > 0) {
-            // Rocket explosion splash
+            // Rocket explosion: 1.35x direct warhead hit + massive full-lane AoE splash!
             sfx.playExplosion();
-            addShake(4.5, 0.1);
+            addShake(4.8, 0.11);
             spawnShockwave(b.x, b.y, b.splash, '#fb7185');
-            spawnParticles(b.x, b.y, '#fb923c', 14, 175, 3.8);
+            spawnParticles(b.x, b.y, '#fb923c', 16, 195, 4.0);
             for (let k = state.enemies.length - 1; k >= 0; k--) {
               const target = state.enemies[k];
               if (!target) break;
               const sdx = target.x - b.x;
               const sdy = target.y - b.y;
               if (sdx * sdx + sdy * sdy <= (b.splash + target.r) * (b.splash + target.r)) {
-                damageEnemy(target, b.dmg, k);
+                const dmg = target === e ? b.dmg * 1.35 : b.dmg;
+                damageEnemy(target, dmg, k);
+              }
+            }
+            // Splash also chips nearby barrels caught in the blast
+            for (let k = state.barrels.length - 1; k >= 0; k--) {
+              const bar = state.barrels[k];
+              const bdx = bar.x - b.x;
+              const bdy = bar.y - b.y;
+              if (bdx * bdx + bdy * bdy <= (b.splash * 0.75 + bar.r) * (b.splash * 0.75 + bar.r)) {
+                bar.hp -= b.dmg * 0.65;
+                bar.hitFlash = 0.08;
+                if (bar.hp <= 0) {
+                  state.barrels.splice(k, 1);
+                  applyBarrelReward(bar);
+                }
               }
             }
             bulletConsumed = true;
@@ -1435,7 +1648,7 @@
         continue;
       }
 
-      // 3) Bullet vs Gates (Iconic shoot-to-upgrade mechanic, bounded & capped for high DPS!)
+      // 3) Bullet vs Gates (stops on gate — tactical choice preserved; anti-overlap buffer prevents ambush behind gates!)
       for (let j = 0; j < state.gates.length; j++) {
         const g = state.gates[j];
         if (g.triggered) continue;
@@ -1453,7 +1666,7 @@
               const prevVal = g.value;
               if (g.kind === 'squad_mul') {
                 g.value = Math.min(g.maxValue, g.value + 1);
-                g.hpPerStep = Math.round(g.hpPerStep * 1.9);
+                g.hpPerStep = Math.round(g.hpPerStep * 2.2);
               } else {
                 g.value = Math.min(g.maxValue, g.value + g.step);
                 g.hpPerStep = Math.round(g.hpPerStep * 1.12 + 4);
@@ -1561,28 +1774,44 @@
 
         if (!e.enraged && e.hp <= e.maxHp * 0.4) {
           e.enraged = true;
-          e.vy *= 1.18;
+          e.vy *= 1.14;
           sfx.playBossWarning();
           addShake(8, 0.24);
           addFlash('#f43f5e', 0.25);
           spawnShockwave(e.x, e.y, 130, '#facc15');
           spawnPopup(e.x, e.y - e.r - 12, '⚡ BOSS RAGE!', '#facc15', 22);
           if (canSummonEscorts) {
-            spawnEnemyPack(LANE_LEFT_X, e.y + 12, 3, 78, state.stage >= 2, { minX: ROAD_LEFT + 20, maxX: LANE_MID_X - 20 });
-            spawnEnemyPack(LANE_RIGHT_X, e.y + 12, 3, 78, state.stage >= 2, { minX: LANE_MID_X + 20, maxX: ROAD_RIGHT - 20 });
+            const rageCount = state.stage >= 3 ? 3 : 2;
+            spawnEnemyPack(LANE_LEFT_X, e.y + 12, rageCount, 78, state.stage >= 3, { minX: ROAD_LEFT + 20, maxX: LANE_MID_X - 20 });
+            spawnEnemyPack(LANE_RIGHT_X, e.y + 12, rageCount, 78, state.stage >= 3, { minX: LANE_MID_X + 20, maxX: ROAD_RIGHT - 20 });
           }
         }
 
         e.summonTimer -= dt;
         if (e.summonTimer <= 0 && canSummonEscorts) {
-          e.summonTimer = Math.max(2.6, 3.8 - state.stage * 0.18);
-          const escortCount = e.enraged ? 4 : 3;
-          spawnEnemyPack(LANE_LEFT_X, e.y + 12, escortCount, 78, state.stage >= 2, { minX: ROAD_LEFT + 20, maxX: LANE_MID_X - 20 });
-          spawnEnemyPack(LANE_RIGHT_X, e.y + 12, escortCount, 78, state.stage >= 2, { minX: LANE_MID_X + 20, maxX: ROAD_RIGHT - 20 });
+          e.summonTimer = Math.max(2.9, 4.0 - state.stage * 0.16);
+          const escortCount = state.stage >= 3 ? (e.enraged ? 3 : 2) : 2;
+          spawnEnemyPack(LANE_LEFT_X, e.y + 12, escortCount, 78, state.stage >= 3, { minX: ROAD_LEFT + 20, maxX: LANE_MID_X - 20 });
+          spawnEnemyPack(LANE_RIGHT_X, e.y + 12, escortCount, 78, state.stage >= 3, { minX: LANE_MID_X + 20, maxX: ROAD_RIGHT - 20 });
         }
       }
 
-      e.y += e.vy * dt;
+      let moveVy = e.vy;
+      if (e.type !== 'boss' && state.gates.length > 0) {
+        // Smoothly match gate speed whenever ANY trailing enemy behind a gate reaches safe distance (no narrow window to skip through!)
+        for (let gIdx = 0; gIdx < state.gates.length; gIdx++) {
+          const g = state.gates[gIdx];
+          if (g.triggered) continue;
+          if (e.x >= g.x - e.r && e.x <= g.x + g.w + e.r) {
+            const safeMaxY = g.y - e.r - 95;
+            if (e.y < g.y + g.h * 0.25 && e.y + moveVy * dt >= safeMaxY) {
+              moveVy = Math.min(moveVy, g.vy);
+            }
+          }
+        }
+      }
+
+      e.y += moveVy * dt;
       e.x = clamp(e.x, ROAD_LEFT + e.r, ROAD_RIGHT - e.r);
 
       // Direct collision with squad OR enemy breaches the defense line on an unguarded lane
@@ -2309,10 +2538,20 @@
     }
   });
 
-  window.addEventListener('blur', () => {
+  function handleFocusLoss() {
     state.keys.left = false;
     state.keys.right = false;
     state.pointer.active = false;
+    state.pointer.id = null;
+    if (state.mode === 'playing') {
+      pauseGame();
+    }
+  }
+
+  window.addEventListener('blur', handleFocusLoss);
+  window.addEventListener('pagehide', handleFocusLoss);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) handleFocusLoss();
   });
 
   // Input Handling — Touch & Mouse Horizontal Slide anywhere on canvas

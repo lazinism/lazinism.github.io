@@ -163,6 +163,8 @@ body {
 }
 
 .stat-chip {
+  position: relative;
+  overflow: hidden;
   background: rgba(9, 15, 29, 0.68);
   border: 1px solid rgba(148, 189, 255, 0.18);
   border-radius: 999px;
@@ -172,6 +174,37 @@ body {
   align-items: center;
   gap: 5px;
   font-variant-numeric: tabular-nums;
+}
+
+.rof-chip > span,
+.rof-chip > strong {
+  position: relative;
+  z-index: 1;
+}
+
+.rof-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 0%;
+  background: linear-gradient(90deg, rgba(244, 63, 94, 0.72), rgba(251, 113, 133, 0.5));
+  pointer-events: none;
+  z-index: 0;
+}
+
+.rof-chip.overdrive-active {
+  border-color: rgba(251, 113, 133, 0.85);
+  background: rgba(18, 12, 24, 0.86);
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.42);
+}
+
+.rof-chip.overdrive-active .stat-k {
+  color: #fda4af;
+}
+
+.rof-chip.overdrive-active #hud-rof-val {
+  color: #fff1f2;
 }
 
 .weapon-chip {
@@ -558,4 +591,20 @@ body {
   background: rgba(255, 255, 255, 0.08);
   color: #dbeafe;
   border: 1px solid rgba(148, 189, 255, 0.25);
+}
+
+.version-tag {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(154, 176, 209, 0.72);
+  background: rgba(9, 15, 29, 0.55);
+  border: 1px solid rgba(148, 189, 255, 0.16);
+  border-radius: 999px;
+  padding: 3px 9px;
+  pointer-events: none;
 }
