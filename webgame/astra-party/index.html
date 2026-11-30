@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>NOVA PARTY — 보드 &amp; 카드 파티</title>
+  <link rel="stylesheet" href="style.css?v=1.0.0" />
+  <link rel="stylesheet" href="overlays.css?v=1.0.0" />
+</head>
+<body>
+  <div id="app">
+    <div id="game-shell">
+
+      <!-- Main In-Game Screen -->
+      <div id="game-screen" class="hidden">
+        <header id="top-hud">
+          <div class="hud-top-row">
+            <div class="hud-meta">
+              <span id="hud-round" class="pill pill-round">R1</span>
+              <span id="hud-turn-banner" class="turn-banner">게임 준비 중</span>
+              <span id="hud-net-badge" class="pill pill-net hidden">P2P</span>
+            </div>
+            <div class="hud-controls">
+              <button id="btn-cam-mode" class="icon-btn" type="button" title="전체 보기 / 자동 포커스">🔍</button>
+              <button id="btn-log-toggle" class="icon-btn mobile-only" type="button" title="진행 로그">📜</button>
+              <button id="btn-mute" class="icon-btn" type="button" title="사운드 켜기/끄기">🔊</button>
+              <button id="btn-pause" class="icon-btn" type="button" title="메뉴 / 일시정지">⏸</button>
+            </div>
+          </div>
+          <div id="players-strip" class="players-strip"></div>
+        </header>
+
+        <main id="play-area">
+          <div id="board-wrap">
+            <canvas id="board-canvas" aria-label="Nova Party 보드판"></canvas>
+
+            <!-- Hover / Tap Tile Info Pill -->
+            <div id="tile-info-pill" class="tile-info-pill hidden"></div>
+
+            <!-- Floating Zoom Controls -->
+            <div class="zoom-controls" aria-label="보드 확대/축소">
+              <button id="btn-zoom-in" class="zoom-btn" type="button" title="확대">+</button>
+              <button id="btn-zoom-out" class="zoom-btn" type="button" title="축소">−</button>
+              <button id="btn-zoom-focus" class="zoom-btn" type="button" title="현재 턴 포커스">◎</button>
+            </div>
+
+            <!-- Floating Contextual Prompt (Branch / Home / Duel / Target / Smart Dice / Counter) -->
+            <div id="prompt-bar" class="prompt-bar hidden">
+              <div id="prompt-title" class="prompt-title"></div>
+              <div id="prompt-desc" class="prompt-desc"></div>
+              <div id="prompt-actions" class="prompt-actions"></div>
+            </div>
+          </div>
+
+          <aside id="log-panel" class="log-panel">
+            <div class="log-header">
+              <strong>📜 파티 로그</strong>
+              <button id="btn-log-close" class="icon-btn mobile-only" type="button">✕</button>
+            </div>
+            <ul id="log-list" class="log-list"></ul>
+          </aside>
+        </main>
+
+        <!-- Bottom Action & Hand Dock -->
+        <footer id="bottom-dock">
+          <div id="card-inspector" class="card-inspector hidden">
+            <div class="inspector-main">
+              <span id="insp-icon" class="insp-icon"></span>
+              <div class="inspector-text">
+                <div class="inspector-head">
+                  <strong id="insp-name"></strong>
+                  <span id="insp-badge" class="insp-badge"></span>
+                </div>
+                <p id="insp-desc"></p>
+              </div>
+            </div>
+            <div class="inspector-btns">
+              <button id="btn-insp-action" class="primary-btn sm-btn" type="button">사용</button>
+              <button id="btn-insp-close" class="secondary-btn sm-btn" type="button">닫기</button>
+            </div>
+          </div>
+
+          <div class="dock-row">
+            <div class="dock-primary-btns">
+              <button id="btn-main-action" class="primary-btn action-roll-btn" type="button">
+                🎲 굴리기 <kbd>Space</kbd>
+              </button>
+              <button id="btn-skill" class="skill-btn" type="button">
+                <span id="btn-skill-icon">⚡</span>
+                <span class="skill-btn-text">
+                  <strong id="btn-skill-name">스킬</strong>
+                  <small id="btn-skill-cd">준비됨</small>
+                </span>
+              </button>
+            </div>
+            <div id="hand-cards" class="hand-cards" aria-label="내 손패"></div>
+          </div>
+        </footer>
+      </div>
+
+      <!-- Combat Modal -->
+      <section id="modal-combat" class="modal-backdrop hidden">
+        <div class="modal-card combat-card">
+          <div class="combat-header">
+            <span class="badge danger">⚔️ COMBAT</span>
+            <span id="combat-cost-info" class="combat-cost-pill"></span>
+          </div>
+          <div id="combat-matchup" class="combat-matchup"></div>
+          <div id="combat-body" class="combat-body"></div>
+          <div id="combat-actions" class="combat-actions"></div>
+        </div>
+      </section>
+
+      <!-- Shop Modal -->
+      <section id="modal-shop" class="modal-backdrop hidden">
+        <div class="modal-card shop-card">
+          <div class="shop-header">
+            <div>
+              <span class="badge">🛒 NOVA SHOP</span>
+              <h3 id="shop-title">노바 상점</h3>
+            </div>
+            <div class="shop-meta">
+              <span id="shop-coins">🪙 0</span>
+              <span id="shop-buys-left">구매 가능 1회</span>
+            </div>
+          </div>
+          <div id="shop-items" class="shop-items"></div>
+          <button id="btn-shop-close" class="secondary-btn" type="button">상점 나가기</button>
+        </div>
+      </section>
+
+      <!-- Start Overlay -->
+      <section id="overlay-start" class="overlay">
+        <a class="hub-back-link" href="../">← 게임 목록</a>
+        <div class="modal-card start-card">
+          <div class="badge">BOARD &amp; CARD PARTY</div>
+          <h1 class="game-title">NOVA<br /><span>PARTY</span></h1>
+          <p class="subtitle">
+            코인을 모아 내 홈에서 <strong>스타 ★3 승급</strong>을 먼저 달성하세요!<br />
+            카드·스킬·주사위 전투로 펼치는 4인 파티 보드게임
+          </p>
+
+          <div class="setup-box">
+            <label class="field-row">
+              <span>닉네임</span>
+              <input id="input-nickname" type="text" maxlength="12" placeholder="플레이어" />
+            </label>
+            <div class="char-select-block">
+              <div class="char-select-label">내 캐릭터 선택</div>
+              <div id="start-char-grid" class="char-grid"></div>
+              <div id="start-char-detail" class="char-detail-box"></div>
+            </div>
+          </div>
+
+          <div class="mode-actions">
+            <button id="btn-start-single" class="primary-btn" type="button">🎮 싱글 플레이 (vs AI 3명)</button>
+            <div class="multi-row">
+              <button id="btn-create-room" class="accent-btn" type="button">🌐 방 만들기</button>
+              <div class="join-group">
+                <input id="input-room-code" type="text" maxlength="6" placeholder="방 코드" aria-label="방 코드 입력" />
+                <button id="btn-join-room" class="secondary-btn" type="button">참가</button>
+              </div>
+            </div>
+          </div>
+          <p id="start-net-error" class="net-error hidden"></p>
+
+          <div class="tips-mini">
+            <span>★ 승급: 홈 통과/도착 시 10 → 20 → 30🪙</span>
+            <span>⌨️ Space 굴리기 · 1~6 카드 · E 스킬 · Enter 확인</span>
+          </div>
+
+          <div class="best-row">
+            <span>최고 파티 점수 / 승리</span>
+            <strong id="start-best-score">0점 · 0승</strong>
+          </div>
+        </div>
+        <div id="version-tag" class="version-tag" aria-label="게임 버전">v1.0.0</div>
+      </section>
+
+      <!-- Multiplayer Lobby Overlay -->
+      <section id="overlay-lobby" class="overlay hidden">
+        <div class="modal-card lobby-card">
+          <div class="badge">MULTIPLAYER LOBBY</div>
+          <h2>파티 대기실</h2>
+
+          <div class="room-code-bar">
+            <div>
+              <small>방 코드</small>
+              <strong id="lobby-room-code">-----</strong>
+            </div>
+            <div class="room-copy-btns">
+              <button id="btn-copy-code" class="secondary-btn sm-btn" type="button">코드 복사</button>
+              <button id="btn-copy-link" class="accent-btn sm-btn" type="button">초대 링크 복사</button>
+            </div>
+          </div>
+          <p id="lobby-copy-msg" class="copy-msg hidden">클립보드에 복사되었습니다!</p>
+
+          <div id="lobby-slots" class="lobby-slots"></div>
+          <p class="lobby-hint">빈 자리는 AI 봇이 자동으로 채워 4인 파티로 시작합니다.</p>
+
+          <div class="lobby-footer-btns">
+            <button id="btn-lobby-start" class="primary-btn" type="button">🚀 게임 시작</button>
+            <button id="btn-lobby-leave" class="secondary-btn" type="button">나가기</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="overlay-pause" class="overlay hidden">
+        <div class="modal-card compact">
+          <h2>게임 메뉴</h2>
+          <p id="pause-subtitle" class="subtitle">잠시 숨을 고르거나 규칙을 확인하세요.</p>
+          <div class="rules-summary">
+            <p>• <strong>승리 조건</strong>: 내 홈(🏠)에서 코인 10 / 20 / 30개로 ★3 달성</p>
+            <p>• <strong>전투</strong>: 라이벌 조우 시 결투 신청! 방어는 최소 1 피해, 회피는 공격자보다 높은 눈 필요</p>
+            <p>• <strong>단축키</strong>: Space(주사위/확인) · 1~6(손패) · E(스킬) · Enter(확인)</p>
+          </div>
+          <div class="btn-stack">
+            <button id="btn-resume" class="primary-btn" type="button">계속하기</button>
+            <button id="btn-exit-match" class="secondary-btn" type="button">타이틀로 나가기</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="overlay-gameover" class="overlay hidden">
+        <a class="hub-back-link" href="../">← 게임 목록</a>
+        <div class="modal-card gameover-card">
+          <div class="badge">MATCH RESULT</div>
+          <h2 id="gameover-winner-title">🏆 우승!</h2>
+          <p id="gameover-subtitle" class="subtitle"></p>
+          <div id="gameover-rankings" class="rankings-list"></div>
+          <div id="new-record-tag" class="new-record hidden">🏆 NEW BEST SCORE!</div>
+          <div class="btn-stack">
+            <button id="btn-play-again" class="primary-btn" type="button">다시 플레이</button>
+            <button id="btn-gameover-home" class="secondary-btn" type="button">타이틀로</button>
+          </div>
+        </div>
+        <div class="version-tag" aria-label="게임 버전">v1.0.0</div>
+      </section>
+
+      <!-- Toast Notification -->
+      <div id="toast-banner" class="toast-banner hidden"></div>
+    </div>
+  </div>
+
+  <script>
+    if (location.protocol === 'file:') {
+      document.querySelectorAll('a[href="../"]').forEach((a) => (a.href = '../index.html'));
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <script src="constants.js?v=1.0.0"></script>
+  <script src="characters.js?v=1.0.0"></script>
+  <script src="cards.js?v=1.0.0"></script>
+  <script src="board.js?v=1.0.0"></script>
+  <script src="audio.js?v=1.0.0"></script>
+  <script src="net.js?v=1.0.0"></script>
+  <script src="combat.js?v=1.0.0"></script>
+  <script src="ai.js?v=1.0.0"></script>
+  <script src="effects.js?v=1.0.0"></script>
+  <script src="engine.js?v=1.0.0"></script>
+  <script src="renderer.js?v=1.0.0"></script>
+  <script src="ui_modals.js?v=1.0.0"></script>
+  <script src="ui.js?v=1.0.0"></script>
+  <script src="game.js?v=1.0.0"></script>
+</body>
+</html>

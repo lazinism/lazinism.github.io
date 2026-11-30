@@ -147,10 +147,10 @@
       app.screen = 'start';
       ui.showScreen('start');
     },
-    toggleCamera() {
-      sfx.click();
-      ui.showToast(renderer.toggleOverview() === 'overview' ? '전체 맵 보기' : '현재 플레이어 포커스');
-    },
+    toggleCamera: () => { sfx.click(); ui.showToast(renderer.toggleOverview() === 'overview' ? '전체 맵 보기' : '현재 플레이어 포커스'); },
+    zoomIn: () => renderer.zoomBy(1.18),
+    zoomOut: () => renderer.zoomBy(0.84),
+    focusActive: () => { sfx.click(); renderer.focusActive(); },
     toggleMute() { ui.setMuteIcon(sfx.toggleMute()); },
     openPause() {
       if (app.screen !== 'game') return;
@@ -220,12 +220,14 @@
       if (!app.state || !app.state.pendingTarget) return;
       const cardIndex = app.state.pendingTarget.cardIndex;
       app.state.pendingTarget = null;
+      app.state.phase = PHASES.TURN_ACTION;
       dispatchIntent({ type: 'PLAY_CARD', cardIndex, smartRoll: val });
     },
     confirmPlayerTarget(targetPlayerIdx) {
       if (!app.state || !app.state.pendingTarget) return;
       const pt = app.state.pendingTarget;
       app.state.pendingTarget = null;
+      app.state.phase = PHASES.TURN_ACTION;
       if (pt.isSkill) dispatchIntent({ type: 'USE_SKILL', targetIdx: targetPlayerIdx });
       else dispatchIntent({ type: 'PLAY_CARD', cardIndex: pt.cardIndex, targetPlayerIdx });
     },
@@ -275,6 +277,7 @@
       if (tile.type === 'home') { ui.showToast('스타트 홈 타일에는 설치할 수 없습니다.'); return; }
       const cardIndex = app.state.pendingTarget.cardIndex;
       app.state.pendingTarget = null;
+      app.state.phase = PHASES.TURN_ACTION;
       dispatchIntent({ type: 'PLAY_CARD', cardIndex, targetTileId: tile.id });
     }
   }
