@@ -1,0 +1,13 @@
+# 에이전트 임시 검증 스크립트 및 스크린샷 제외
+**/run_verify.py
+**/verify_*.png
+**/verify_*.jpg
+
+# Python 캐시 및 환경 파일
+__pycache__/
+*.py[cod]
+.env
+
+# OS 시스템 생성 파일
+.DS_Store
+Thumbs.db
