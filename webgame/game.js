@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.2.3';
+  const APP_VERSION = 'v1.2.4';
   const STORAGE_BEST_KEY = 'bridge_blitz_best_score_v1';
 
   const LOGICAL_W = 450;
@@ -96,16 +96,12 @@
     },
   };
 
-  function createInitialWeaponLevels() {
-    return { rifle: 1, minigun: 0, shotgun: 0, laser: 0, rocket: 0 };
-  }
-
   function getCurrentWeapon() {
     return WEAPONS[state.player.weaponId] || WEAPONS.rifle;
   }
 
-  function getWeaponLevel(weaponId) {
-    return (state.player.weaponLevels && state.player.weaponLevels[weaponId]) || 0;
+  function getWeaponLevel() {
+    return Math.max(1, state.player.weaponLevel || 1);
   }
 
   function getWeaponLevelMult(lv) {
@@ -342,7 +338,7 @@
       baseDmg: 10,
       rofMult: 1.0,
       weaponId: 'rifle',
-      weaponLevels: createInitialWeaponLevels(),
+      weaponLevel: 1,
       shield: 0,
       overdriveTimer: 0,
       fireCooldown: 0,
@@ -504,7 +500,7 @@
     state.waveTimer = 3.2;
     state.waveIndex = 0;
     state.bossSupportTimer = 0;
-    state.weaponBarrelCooldown = 4.5;
+    state.weaponBarrelCooldown = 8.0;
     state.weaponBag = [];
     state.director.pressure = 0;
     state.director.recentLoss = 0;
@@ -516,7 +512,7 @@
     state.player.baseDmg = 10;
     state.player.rofMult = 1.0;
     state.player.weaponId = 'rifle';
-    state.player.weaponLevels = createInitialWeaponLevels();
+    state.player.weaponLevel = 1;
     state.player.shield = 0;
     state.player.overdriveTimer = 0;
     state.player.fireCooldown = 0;
@@ -946,10 +942,11 @@
 
   function getWeaponBubbleMeta(weaponId) {
     const w = WEAPONS[weaponId] || WEAPONS.rifle;
-    const curLv = getWeaponLevel(w.id);
-    const nextLv = curLv + 1;
+    const curLv = getWeaponLevel();
+    const isSame = weaponId === state.player.weaponId;
     return {
-      label: `${w.name} Lv.${nextLv}`,
+      label: isSame ? `${w.name} Lv.${curLv + 1}` : `${w.name} Lv.${curLv}`,
+      isSame,
       icon: w.icon,
       accent: w.glow,
     };
@@ -969,11 +966,10 @@
 
   function canSpawnWeaponBarrel() {
     if (state.weaponBarrelCooldown > 0) return false;
-    let activeWeaponCount = 0;
     for (let i = 0; i < state.barrels.length; i++) {
-      if (state.barrels[i].rewardType === 'weapon_bubble') activeWeaponCount++;
+      if (state.barrels[i].rewardType === 'weapon_bubble') return false;
     }
-    return activeWeaponCount < 2;
+    return true;
   }
 
   function refillWeaponBag(firstBag = false) {
@@ -986,7 +982,6 @@
       list[j] = tmp;
     }
     if (firstBag) {
-      // Append rifle at the bottom (drawn last in the opening cycle)
       list.unshift('rifle');
     }
     state.weaponBag = list;
@@ -1002,11 +997,10 @@
     }
 
     if (state.weaponBag.length === 0) {
-      const isOpeningBag = state.stage === 1 && state.waveIndex <= 6 && getWeaponLevel('rifle') === 1;
+      const isOpeningBag = state.stage === 1 && state.waveIndex <= 6 && getWeaponLevel() === 1;
       refillWeaponBag(isOpeningBag);
     }
 
-    // Pop the first bag item not currently excluded/on screen
     for (let i = state.weaponBag.length - 1; i >= 0; i--) {
       const cand = state.weaponBag[i];
       if (!onScreen.has(cand)) {
@@ -1022,7 +1016,7 @@
 
   function pickWeaponBarrel(x, y, opts = {}) {
     if (!opts.skipCooldown) {
-      state.weaponBarrelCooldown = 6.5;
+      state.weaponBarrelCooldown = 13.0;
     }
     const weaponId = opts.weaponId || chooseWeaponForBarrel(opts.excludeId);
     const meta = getWeaponBubbleMeta(weaponId);
@@ -1247,7 +1241,7 @@
       const bx = barrelLeft ? LANE_LEFT_X : LANE_RIGHT_X;
       const ex = barrelLeft ? LANE_RIGHT_X : LANE_LEFT_X;
 
-      const firstIsWeapon = canSpawnWeaponBarrel() && Math.random() < 0.58;
+      const firstIsWeapon = canSpawnWeaponBarrel() && Math.random() < 0.38;
       const firstBarrel = firstIsWeapon ? pickWeaponBarrel(bx, -48) : pickUtilityBarrel(bx, -48);
       state.barrels.push(firstBarrel);
 
@@ -1266,7 +1260,7 @@
     }
 
     // Pattern 0: Center Tactical Barrel + Staggered Dual-Lane Assault!
-    const centerBarrel = canSpawnWeaponBarrel() && Math.random() < 0.48
+    const centerBarrel = canSpawnWeaponBarrel() && Math.random() < 0.3
       ? pickWeaponBarrel(LANE_MID_X, -42)
       : pickUtilityBarrel(LANE_MID_X, -42);
     state.barrels.push(centerBarrel);
@@ -1455,11 +1449,14 @@
   function pickupWeaponBubble(bar) {
     const p = state.player;
     const w = WEAPONS[bar.weaponId] || WEAPONS.rifle;
-    const prevLv = getWeaponLevel(w.id);
-    const nextLv = prevLv + 1;
-    p.weaponLevels[w.id] = nextLv;
-    const switched = p.weaponId !== w.id;
-    p.weaponId = w.id;
+    const isSame = p.weaponId === w.id;
+
+    if (isSame) {
+      p.weaponLevel = getWeaponLevel() + 1;
+    } else {
+      // Keep shared weapon level intact when swapping weapons — zero accidental power-loss!
+      p.weaponId = w.id;
+    }
 
     sfx.playPowerup();
     addShake(4.5, 0.12);
@@ -1468,13 +1465,11 @@
     spawnShockwave(bar.x, bar.y, 76, w.glow);
     state.score += 100;
 
-    const msg =
-      prevLv === 0
-        ? `${w.icon} ${w.name} 해금! Lv.1`
-        : switched
-          ? `${w.icon} ${w.name} 교체 Lv.${nextLv}!`
-          : `${w.icon} ${w.name} Lv.${nextLv} 강화!`;
-    spawnPopup(p.x, p.y - 46, msg, prevLv === 0 ? '#38bdf8' : '#fde047', 19);
+    const lv = getWeaponLevel();
+    const msg = isSame
+      ? `${w.icon} ${w.name} Lv.${lv} 강화!`
+      : `${w.icon} ${w.name} 교체 (Lv.${lv})`;
+    spawnPopup(p.x, p.y - 46, msg, isSame ? '#fde047' : '#38bdf8', 19);
     // If this bubble belongs to a boss choice pair, pop the unchosen twin bubble immediately!
     if (bar.pairId) {
       for (let i = state.barrels.length - 1; i >= 0; i--) {
@@ -1607,7 +1602,7 @@
     state.stageTime = 0;
     state.stageDuration = 34 + Math.min(18, (state.stage - 1) * 3);
     state.waveTimer = 3.4;
-    state.weaponBarrelCooldown = 5;
+    state.weaponBarrelCooldown = 11.0;
     spawnPopup(LANE_MID_X, state.logicalH * 0.36, `STAGE ${state.stage} START!`, '#22d3ee', 24);
     updateHUD();
   }
@@ -1673,7 +1668,7 @@
       if (state.bossSupportTimer <= 0) {
         state.bossSupportTimer = 4.8;
         const sideX = Math.random() < 0.5 ? LANE_LEFT_X - 24 : LANE_RIGHT_X + 24;
-        const barrel = canSpawnWeaponBarrel() && Math.random() < 0.3
+        const barrel = canSpawnWeaponBarrel() && Math.random() < 0.18
           ? pickWeaponBarrel(sideX, -45)
           : pickUtilityBarrel(sideX, -45);
         state.barrels.push(barrel);
@@ -2296,14 +2291,15 @@
         ctx.fillStyle = '#ffffff';
         ctx.fillText(bar.label, 0, -bar.r - 15);
 
-        // "TOUCH!" pickup hint pill below bubble
+        // Pickup action hint pill below bubble ("강화 ▲" for same weapon, "교체 ⇄" for other weapons)
+        const isUpgradeBubble = bar.weaponId === state.player.weaponId;
         const hintW = 58;
         roundRectPath(ctx, -hintW * 0.5, bar.r + 6, hintW, 15, 7);
-        ctx.fillStyle = 'rgba(14, 165, 233, 0.88)';
+        ctx.fillStyle = isUpgradeBubble ? 'rgba(234, 179, 8, 0.92)' : 'rgba(14, 165, 233, 0.88)';
         ctx.fill();
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = isUpgradeBubble ? '#0f172a' : '#ffffff';
         ctx.font = '900 9.5px "Pretendard", sans-serif';
-        ctx.fillText('먹기 ▼', 0, bar.r + 13.8);
+        ctx.fillText(isUpgradeBubble ? '강화 ▲' : '교체 ⇄', 0, bar.r + 13.8);
 
         ctx.restore();
         continue;
@@ -2745,11 +2741,6 @@
         e.preventDefault();
         resumeGame();
       }
-    } else if (e.key === 'Alt' || e.code === 'AltLeft' || e.code === 'AltRight') {
-      // Prevent Windows browser menu bar from stealing focus on a bare Alt tap
-      if (state.mode === 'playing') {
-        e.preventDefault();
-      }
     } else if (e.code === 'KeyP' || e.code === 'Space' || e.code === 'Escape') {
       if (state.mode === 'playing') {
         e.preventDefault();
@@ -2766,10 +2757,6 @@
       state.keys.left = false;
     } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
       state.keys.right = false;
-    } else if (e.key === 'Alt' || e.code === 'AltLeft' || e.code === 'AltRight') {
-      if (state.mode === 'playing') {
-        e.preventDefault();
-      }
     }
   });
 
@@ -2779,11 +2766,7 @@
     state.pointer.active = false;
     state.pointer.id = null;
     if (state.mode === 'playing') {
-      setTimeout(() => {
-        if (state.mode === 'playing' && (document.hidden || !document.hasFocus())) {
-          pauseGame();
-        }
-      }, 0);
+      pauseGame();
     }
   }
 
