@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.1.3';
+  const APP_VERSION = 'v1.2.2';
   const STORAGE_BEST_KEY = 'bridge_blitz_best_score_v1';
 
   const LOGICAL_W = 450;
@@ -20,48 +20,45 @@
   const MAX_BASE_DMG = 1e15;
   const OVERDRIVE_DURATION = 8.0;
 
-  const WEAPON_TIERS = ['rifle', 'minigun', 'shotgun', 'laser', 'rocket'];
+  const WEAPON_IDS = ['rifle', 'minigun', 'shotgun', 'laser', 'rocket'];
 
-  // Strictly ascending DPS & power curve across Tiers 1 -> 5
+  // All 5 weapons are equal-footing playstyles; each levels up independently via Weapon Bubbles!
   const WEAPONS = {
     rifle: {
       id: 'rifle',
-      tier: 1,
       name: '라이플',
       icon: '🔫',
-      fireRate: 5.4,
-      dmgScale: 1.0,
-      bulletSpeed: 760,
+      fireRate: 6.2,
+      dmgScale: 1.55,
+      bulletSpeed: 840,
       color: '#fde047',
       glow: '#f59e0b',
       pellets: 1,
-      spread: 0.03,
+      spread: 0.015,
       pierce: 1,
       splash: 0,
     },
     minigun: {
       id: 'minigun',
-      tier: 2,
       name: '미니건',
       icon: '🔥',
-      fireRate: 9.2,
-      dmgScale: 0.8,
-      bulletSpeed: 840,
+      fireRate: 10.2,
+      dmgScale: 0.94,
+      bulletSpeed: 860,
       color: '#fb923c',
       glow: '#f97316',
       pellets: 1,
-      spread: 0.075,
+      spread: 0.068,
       pierce: 1,
       splash: 0,
     },
     shotgun: {
       id: 'shotgun',
-      tier: 3,
       name: '샷건',
       icon: '💥',
-      fireRate: 3.0,
-      dmgScale: 3.2,
-      bulletSpeed: 720,
+      fireRate: 3.1,
+      dmgScale: 3.15,
+      bulletSpeed: 740,
       color: '#fef08a',
       glow: '#eab308',
       pellets: 5,
@@ -71,50 +68,68 @@
     },
     laser: {
       id: 'laser',
-      tier: 4,
       name: '레이저',
       icon: '⚡',
-      fireRate: 4.6,
-      dmgScale: 2.65,
+      fireRate: 4.5,
+      dmgScale: 1.85,
       bulletSpeed: 980,
       color: '#67e8f9',
       glow: '#06b6d4',
       pellets: 1,
-      spread: 0.012,
+      spread: 0.01,
       pierce: 4,
       splash: 0,
     },
     rocket: {
       id: 'rocket',
-      tier: 5,
       name: '로켓포',
       icon: '🚀',
-      fireRate: 3.2,
-      dmgScale: 5.4,
+      fireRate: 2.8,
+      dmgScale: 2.95,
       bulletSpeed: 860,
       color: '#fda4af',
       glow: '#f43f5e',
       pellets: 1,
       spread: 0.018,
       pierce: 1,
-      splash: 118,
+      splash: 106,
     },
   };
 
-  function getWeaponForTier(tier) {
-    const idx = clamp(tier - 1, 0, WEAPON_TIERS.length - 1);
-    return WEAPONS[WEAPON_TIERS[idx]];
+  function createInitialWeaponLevels() {
+    return { rifle: 1, minigun: 0, shotgun: 0, laser: 0, rocket: 0 };
   }
 
-  function getWeaponOverclockMult(tier) {
-    const extra = Math.max(0, tier - WEAPON_TIERS.length);
-    return 1 + extra * 0.25;
+  function getCurrentWeapon() {
+    return WEAPONS[state.player.weaponId] || WEAPONS.rifle;
   }
 
-  function formatWeaponLabel(tier) {
-    const w = getWeaponForTier(tier);
-    const extra = tier - WEAPON_TIERS.length;
-    return extra > 0 ? `T${w.tier} ${w.name} +${extra}` : `T${w.tier} ${w.name}`;
+  function getWeaponLevel(weaponId) {
+    return (state.player.weaponLevels && state.player.weaponLevels[weaponId]) || 0;
+  }
+
+  function getWeaponLevelMult(lv) {
+    return 1 + Math.max(0, lv - 1) * 0.34;
+  }
+
+  function getEffectiveWeaponStats(weaponId, lv) {
+    const w = WEAPONS[weaponId] || WEAPONS.rifle;
+    const effLv = Math.max(1, lv);
+    return {
+      pellets: w.id === 'shotgun' ? w.pellets + (effLv >= 5 ? 2 : effLv >= 3 ? 1 : 0) : w.pellets,
+      pierce:
+        w.id === 'laser'
+          ? w.pierce + (effLv >= 5 ? 2 : effLv >= 3 ? 1 : 0)
+          : w.id === 'rifle' && effLv >= 4
+            ? 2
+            : w.pierce,
+      splash: w.splash > 0 ? Math.min(142, w.splash + (effLv - 1) * 7) : 0,
+    };
+  }
+
+  function formatWeaponLabel(weaponId, lv) {
+    const w = WEAPONS[weaponId] || WEAPONS.rifle;
+    return `${w.name} Lv.${Math.max(1, lv)}`;
   }
 
   function formatCompact(n) {
@@ -140,9 +155,9 @@
 
   function getEstimatedPlayerDPS() {
     const p = state.player;
-    const w = getWeaponForTier(p.weaponTier);
-    const overMult = getWeaponOverclockMult(p.weaponTier);
-    const volleyPower = p.baseDmg * w.dmgScale * overMult * (0.72 + p.squad * 0.42);
+    const w = getCurrentWeapon();
+    const lvMult = getWeaponLevelMult(getWeaponLevel(p.weaponId));
+    const volleyPower = p.baseDmg * w.dmgScale * lvMult * (0.72 + p.squad * 0.42);
     return Math.max(80, volleyPower * w.fireRate * p.rofMult);
   }
 
@@ -310,6 +325,7 @@
     nextPairId: 1,
     bossSupportTimer: 0,
     weaponBarrelCooldown: 0,
+    weaponBag: [],
 
     // Adaptive Difficulty Director (-1: Comeback Assist, 0: Balanced, +1: Escalated Challenge)
     director: {
@@ -326,7 +342,7 @@
       baseDmg: 10,
       rofMult: 1.0,
       weaponId: 'rifle',
-      weaponTier: 1,
+      weaponLevels: createInitialWeaponLevels(),
       shield: 0,
       overdriveTimer: 0,
       fireCooldown: 0,
@@ -488,7 +504,8 @@
     state.waveTimer = 3.2;
     state.waveIndex = 0;
     state.bossSupportTimer = 0;
-    state.weaponBarrelCooldown = 10;
+    state.weaponBarrelCooldown = 4.5;
+    state.weaponBag = [];
     state.director.pressure = 0;
     state.director.recentLoss = 0;
     state.director.cleanStreak = 0;
@@ -499,7 +516,7 @@
     state.player.baseDmg = 10;
     state.player.rofMult = 1.0;
     state.player.weaponId = 'rifle';
-    state.player.weaponTier = 1;
+    state.player.weaponLevels = createInitialWeaponLevels();
     state.player.shield = 0;
     state.player.overdriveTimer = 0;
     state.player.fireCooldown = 0;
@@ -589,15 +606,16 @@
 
   function updateHUD() {
     const p = state.player;
-    const w = getWeaponForTier(p.weaponTier);
+    const w = getCurrentWeapon();
+    const lv = getWeaponLevel(p.weaponId);
     setTextCached('stage', hudStageEl, String(state.stage));
     setTextCached('score', hudScoreEl, state.score.toLocaleString());
     setTextCached('wIcon', hudWeaponIconEl, w.icon);
-    setTextCached('wName', hudWeaponNameEl, formatWeaponLabel(p.weaponTier));
+    setTextCached('wName', hudWeaponNameEl, formatWeaponLabel(p.weaponId, lv));
 
-    const overMult = getWeaponOverclockMult(p.weaponTier);
-    const tierPowerRatio = (w.fireRate * w.dmgScale) / 5.4;
-    const shownDmg = Math.round(p.baseDmg * tierPowerRatio * overMult);
+    const lvMult = getWeaponLevelMult(lv);
+    const powerRatio = (w.fireRate * w.dmgScale) / 9.6;
+    const shownDmg = Math.round(p.baseDmg * powerRatio * lvMult);
     const isOverdrive = p.overdriveTimer > 0;
     const rofDisplay = isOverdrive ? p.rofMult * 1.65 : p.rofMult;
     setTextCached('dmg', hudDmgEl, formatCompact(shownDmg));
@@ -743,15 +761,20 @@
 
   function createBarrel(opts) {
     const r = opts.r ?? 28;
-    const spawnY = getSafeBarrelSpawnY(opts.x, opts.y ?? -54, r);
+    const isBubble = Boolean(opts.isBubble);
+    const spawnY = opts.skipSafeY ? (opts.y ?? -54) : getSafeBarrelSpawnY(opts.x, opts.y ?? -54, r);
     return {
       x: opts.x,
       y: spawnY,
       r,
-      vy: opts.vy ?? getGateSpeed(),
-      hp: opts.hp,
-      maxHp: opts.hp,
-      rewardType: opts.rewardType, // 'weapon_tier' | 'squad' | 'overdrive' | 'shield' | 'bomb'
+      vy: opts.vy ?? (isBubble ? getGateSpeed() * 0.78 : getGateSpeed()),
+      hp: isBubble ? 0 : opts.hp,
+      maxHp: isBubble ? 1 : opts.hp,
+      rewardType: opts.rewardType, // 'weapon_bubble' | 'squad' | 'overdrive' | 'shield' | 'bomb'
+      weaponId: opts.weaponId || null,
+      pairId: opts.pairId || 0,
+      isBubble,
+      bubbleTime: Math.random() * Math.PI * 2,
       amount: opts.amount || 0,
       label: opts.label,
       icon: opts.icon,
@@ -774,8 +797,8 @@
     // Gentle onboarding on Stage 1 Waves 1-2, fair tension Stages 2-4, real escalation on Stage 5+!
     const baseGruntStage = 16 * stageMult;
     const lateStageExtra = stg >= 5 ? (stg - 4) * 0.016 : 0;
-    const rocketResist = stg >= 5 && state.player.weaponTier >= 5 ? 1.18 : 1.0;
-    const adaptiveGrunt = dps * (0.072 + Math.min(0.036, stgIdx * 0.007) + lateStageExtra) * rocketResist;
+    const aoeResist = stg >= 5 && (state.player.weaponId === 'rocket' || state.player.weaponId === 'laser') ? 1.15 : 1.0;
+    const adaptiveGrunt = dps * (0.072 + Math.min(0.036, stgIdx * 0.007) + lateStageExtra) * aoeResist;
     let gruntHpBase;
     if (isOpening) {
       gruntHpBase = baseGruntStage;
@@ -921,21 +944,22 @@
     }
   }
 
-  function getWeaponUpgradeMeta(nextTier) {
-    const w = getWeaponForTier(nextTier);
-    const extra = nextTier - WEAPON_TIERS.length;
+  function getWeaponBubbleMeta(weaponId) {
+    const w = WEAPONS[weaponId] || WEAPONS.rifle;
+    const curLv = getWeaponLevel(w.id);
+    const nextLv = curLv + 1;
     return {
-      label: extra > 0 ? `강화 +${extra}` : `T${w.tier} ${w.name}`,
+      label: `${w.name} Lv.${nextLv}`,
       icon: w.icon,
       accent: w.glow,
     };
   }
 
   function syncWeaponBarrelsDisplay() {
-    const meta = getWeaponUpgradeMeta(state.player.weaponTier + 1);
     for (let i = 0; i < state.barrels.length; i++) {
       const bar = state.barrels[i];
-      if (bar.rewardType === 'weapon_tier') {
+      if (bar.rewardType === 'weapon_bubble' && bar.weaponId) {
+        const meta = getWeaponBubbleMeta(bar.weaponId);
         bar.label = meta.label;
         bar.icon = meta.icon;
         bar.accent = meta.accent;
@@ -944,32 +968,79 @@
   }
 
   function canSpawnWeaponBarrel() {
-    // Pace weapon evolution to ~1 tier per stage (T2 in Stage 1, T3 in Stage 2, ..., T5 in Stage 4)
-    // while still letting players catch up if they missed an earlier barrel.
     if (state.weaponBarrelCooldown > 0) return false;
-    if (state.player.weaponTier >= state.stage + 1) return false;
+    let activeWeaponCount = 0;
     for (let i = 0; i < state.barrels.length; i++) {
-      if (state.barrels[i].rewardType === 'weapon_tier') return false;
+      if (state.barrels[i].rewardType === 'weapon_bubble') activeWeaponCount++;
     }
-    return true;
+    return activeWeaponCount < 2;
   }
 
-  function pickWeaponBarrel(x, y) {
-    state.weaponBarrelCooldown = 14;
-    const nextTier = state.player.weaponTier + 1;
-    const meta = getWeaponUpgradeMeta(nextTier);
+  function refillWeaponBag(firstBag = false) {
+    // Shuffled bag guarantees all 5 weapons appear evenly — first bag leads with the 4 non-rifle weapons!
+    const list = firstBag ? ['minigun', 'shotgun', 'laser', 'rocket'] : WEAPON_IDS.slice();
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = randInt(0, i);
+      const tmp = list[i];
+      list[i] = list[j];
+      list[j] = tmp;
+    }
+    if (firstBag) {
+      // Append rifle at the bottom (drawn last in the opening cycle)
+      list.unshift('rifle');
+    }
+    state.weaponBag = list;
+  }
+
+  function chooseWeaponForBarrel(excludeId = null) {
+    const onScreen = new Set();
+    if (excludeId) onScreen.add(excludeId);
+    for (let i = 0; i < state.barrels.length; i++) {
+      if (state.barrels[i].rewardType === 'weapon_bubble' && state.barrels[i].weaponId) {
+        onScreen.add(state.barrels[i].weaponId);
+      }
+    }
+
+    if (state.weaponBag.length === 0) {
+      const isOpeningBag = state.stage === 1 && state.waveIndex <= 6 && getWeaponLevel('rifle') === 1;
+      refillWeaponBag(isOpeningBag);
+    }
+
+    // Pop the first bag item not currently excluded/on screen
+    for (let i = state.weaponBag.length - 1; i >= 0; i--) {
+      const cand = state.weaponBag[i];
+      if (!onScreen.has(cand)) {
+        state.weaponBag.splice(i, 1);
+        return cand;
+      }
+    }
+
+    const fallback = WEAPON_IDS.filter((id) => !onScreen.has(id));
+    const pool = fallback.length > 0 ? fallback : WEAPON_IDS;
+    return pool[randInt(0, pool.length - 1)];
+  }
+
+  function pickWeaponBarrel(x, y, opts = {}) {
+    if (!opts.skipCooldown) {
+      state.weaponBarrelCooldown = 6.5;
+    }
+    const weaponId = opts.weaponId || chooseWeaponForBarrel(opts.excludeId);
+    const meta = getWeaponBubbleMeta(weaponId);
     const dps = getEstimatedPlayerDPS();
     const dm = getDirectorMods();
-    const stageFloor = 78 * getStageScaleMult();
-    const catchUpDiscount = state.player.weaponTier < state.stage ? 0.84 : 1.0;
-    const hp = Math.round(
-      Math.max(stageFloor, dps * (0.98 + Math.min(0.55, (nextTier - 2) * 0.07))) * dm.gateCostMult * catchUpDiscount
-    );
+    const stageFloor = 65 * getStageScaleMult();
+    const hp = opts.isBubble
+      ? 0
+      : Math.round(Math.max(stageFloor, dps * 0.85) * dm.gateCostMult);
     return createBarrel({
       x,
       y,
       hp,
-      rewardType: 'weapon_tier',
+      pairId: opts.pairId || 0,
+      isBubble: Boolean(opts.isBubble),
+      skipSafeY: Boolean(opts.skipSafeY),
+      rewardType: 'weapon_bubble',
+      weaponId,
       label: meta.label,
       icon: meta.icon,
       accent: meta.accent,
@@ -1170,17 +1241,19 @@
       return;
     }
 
-    // Pattern 4: Weapon Tier Upgrade Barrel (when eligible) or Utility Barrel vs Staggered Enemy Wave!
+    // Pattern 4: Weapon Bubble Barrel(s) vs Staggered Enemy Wave!
     if (pattern === 4) {
       const barrelLeft = Math.random() < 0.5;
       const bx = barrelLeft ? LANE_LEFT_X : LANE_RIGHT_X;
       const ex = barrelLeft ? LANE_RIGHT_X : LANE_LEFT_X;
 
-      const barrel = canSpawnWeaponBarrel() ? pickWeaponBarrel(bx, -48) : pickUtilityBarrel(bx, -48);
-      state.barrels.push(barrel);
+      const firstIsWeapon = canSpawnWeaponBarrel() && Math.random() < 0.58;
+      const firstBarrel = firstIsWeapon ? pickWeaponBarrel(bx, -48) : pickUtilityBarrel(bx, -48);
+      state.barrels.push(firstBarrel);
 
+      // Occasionally add a utility barrel behind it (avoid flooding double weapon barrels in one wave)
       if ((stg >= 2 || dm.recoveryMode) && Math.random() < (dm.recoveryMode ? 0.65 : 0.45)) {
-        state.barrels.push(pickUtilityBarrel(bx, -145));
+        state.barrels.push(pickUtilityBarrel(bx, -148));
       }
 
       const baseCount = stg === 1 ? randInt(6, 8) : randInt(7, 10) + Math.min(8, stg);
@@ -1193,7 +1266,7 @@
     }
 
     // Pattern 0: Center Tactical Barrel + Staggered Dual-Lane Assault!
-    const centerBarrel = canSpawnWeaponBarrel() && Math.random() < 0.65
+    const centerBarrel = canSpawnWeaponBarrel() && Math.random() < 0.48
       ? pickWeaponBarrel(LANE_MID_X, -42)
       : pickUtilityBarrel(LANE_MID_X, -42);
     state.barrels.push(centerBarrel);
@@ -1229,7 +1302,9 @@
     const p = state.player;
     if (p.squad <= 0) return;
 
-    const w = getWeaponForTier(p.weaponTier);
+    const w = getCurrentWeapon();
+    const wLv = getWeaponLevel(p.weaponId);
+    const eff = getEffectiveWeaponStats(p.weaponId, wLv);
     const overdrive = p.overdriveTimer > 0 ? 1.65 : 1.0;
     const rawShotsPerSec = w.fireRate * p.rofMult * overdrive;
     const actualShotsPerSec = Math.min(22, rawShotsPerSec);
@@ -1253,13 +1328,13 @@
 
     let streams = clamp(Math.ceil(Math.sqrt(p.squad) * streamFactor), 1, maxStreams);
     const availableSlots = MAX_BULLETS - state.bullets.length;
-    if (availableSlots < w.pellets) return;
-    streams = Math.min(streams, Math.floor(availableSlots / w.pellets));
+    if (availableSlots < eff.pellets) return;
+    streams = Math.min(streams, Math.floor(availableSlots / eff.pellets));
     if (streams <= 0) return;
 
-    const overclockMult = getWeaponOverclockMult(p.weaponTier);
-    const totalSquadPower = p.baseDmg * w.dmgScale * overclockMult * rofOverflowMult * (0.72 + p.squad * 0.42);
-    const totalProjectiles = streams * w.pellets;
+    const lvMult = getWeaponLevelMult(wLv);
+    const totalSquadPower = p.baseDmg * w.dmgScale * lvMult * rofOverflowMult * (0.72 + p.squad * 0.42);
+    const totalProjectiles = streams * eff.pellets;
     const perBulletDmg = totalSquadPower / totalProjectiles;
 
     const spreadW = Math.min(getSquadHalfWidth() * 1.55, (streams - 1) * 15);
@@ -1269,10 +1344,10 @@
       const sx = p.x + frac * spreadW;
       const sy = p.y - 22 - Math.abs(frac) * 10;
 
-      for (let k = 0; k < w.pellets; k++) {
+      for (let k = 0; k < eff.pellets; k++) {
         let ang = -Math.PI * 0.5;
-        if (w.pellets > 1) {
-          const pf = k / (w.pellets - 1) - 0.5;
+        if (eff.pellets > 1) {
+          const pf = k / (eff.pellets - 1) - 0.5;
           ang += pf * w.spread + rand(-0.02, 0.02);
         } else {
           ang += rand(-w.spread, w.spread);
@@ -1287,9 +1362,9 @@
           color: w.color,
           glow: w.glow,
           r: w.id === 'rocket' ? 5.5 : w.id === 'laser' ? 3.5 : 3.2,
-          pierce: w.pierce,
-          splash: w.splash,
-          hitSet: w.pierce > 1 ? new Set() : null,
+          pierce: eff.pierce,
+          splash: eff.splash,
+          hitSet: eff.pierce > 1 ? new Set() : null,
         });
       }
     }
@@ -1364,6 +1439,57 @@
     updateHUD();
   }
 
+  function crackWeaponBarrelToBubble(bar) {
+    bar.isBubble = true;
+    bar.hp = 0;
+    bar.vy = getGateSpeed() * 0.78;
+    bar.hitFlash = 0;
+    sfx.playGateFlip();
+    addShake(3.5, 0.1);
+    spawnParticles(bar.x, bar.y, bar.accent, 16, 170, 3.6);
+    spawnShockwave(bar.x, bar.y, 58, bar.accent);
+    spawnPopup(bar.x, bar.y - 16, '🫧 버블 개방!', bar.accent, 14);
+    state.score += 40;
+  }
+
+  function pickupWeaponBubble(bar) {
+    const p = state.player;
+    const w = WEAPONS[bar.weaponId] || WEAPONS.rifle;
+    const prevLv = getWeaponLevel(w.id);
+    const nextLv = prevLv + 1;
+    p.weaponLevels[w.id] = nextLv;
+    const switched = p.weaponId !== w.id;
+    p.weaponId = w.id;
+
+    sfx.playPowerup();
+    addShake(4.5, 0.12);
+    addFlash(w.glow, 0.24);
+    spawnParticles(bar.x, bar.y, w.glow, 22, 190, 4.2);
+    spawnShockwave(bar.x, bar.y, 76, w.glow);
+    state.score += 100;
+
+    const msg =
+      prevLv === 0
+        ? `${w.icon} ${w.name} 해금! Lv.1`
+        : switched
+          ? `${w.icon} ${w.name} 교체 Lv.${nextLv}!`
+          : `${w.icon} ${w.name} Lv.${nextLv} 강화!`;
+    spawnPopup(p.x, p.y - 46, msg, prevLv === 0 ? '#38bdf8' : '#fde047', 19);
+    // If this bubble belongs to a boss choice pair, pop the unchosen twin bubble immediately!
+    if (bar.pairId) {
+      for (let i = state.barrels.length - 1; i >= 0; i--) {
+        const other = state.barrels[i];
+        if (other !== bar && other.pairId === bar.pairId) {
+          spawnParticles(other.x, other.y, '#94a3b8', 12, 130, 3);
+          state.barrels.splice(i, 1);
+        }
+      }
+    }
+
+    syncWeaponBarrelsDisplay();
+    updateHUD();
+  }
+
   function applyBarrelReward(barrel) {
     const p = state.player;
     sfx.playPowerup();
@@ -1373,22 +1499,7 @@
     spawnShockwave(barrel.x, barrel.y, 70, barrel.accent);
     state.score += 80;
 
-    if (barrel.rewardType === 'weapon_tier') {
-      p.weaponTier = Math.min(20, p.weaponTier + 1);
-      const w = getWeaponForTier(p.weaponTier);
-      p.weaponId = w.id;
-      const isEvolution = p.weaponTier <= WEAPON_TIERS.length;
-      const label = formatWeaponLabel(p.weaponTier);
-      spawnPopup(
-        barrel.x,
-        barrel.y,
-        isEvolution ? `${w.icon} ${label} 진화!` : `${w.icon} ${label} 강화!`,
-        isEvolution ? '#38bdf8' : '#fde047',
-        20
-      );
-      addFlash(w.glow, 0.24);
-      syncWeaponBarrelsDisplay();
-    } else if (barrel.rewardType === 'squad') {
+    if (barrel.rewardType === 'squad') {
       modifySquad(barrel.amount, barrel.x, barrel.y);
     } else if (barrel.rewardType === 'overdrive') {
       p.overdriveTimer = Math.max(p.overdriveTimer, OVERDRIVE_DURATION);
@@ -1467,14 +1578,36 @@
       spawnPopup(LANE_MID_X, state.logicalH * 0.48, '💥 전장 소탕!', '#fb7185', 19);
     }
 
+    // Boss Victory Drop: 2 mutually-exclusive soft Weapon Bubbles (choose 1 — the other pops!)
+    const dropY = clamp(boss.y, 80, state.logicalH * 0.42);
+    const curWeaponId = state.player.weaponId;
+    const altWeaponId = chooseWeaponForBarrel(curWeaponId);
+    const bossPairId = state.nextPairId++;
+    state.barrels.push(
+      pickWeaponBarrel(LANE_LEFT_X, dropY, {
+        weaponId: curWeaponId,
+        pairId: bossPairId,
+        isBubble: true,
+        skipCooldown: true,
+        skipSafeY: true,
+      }),
+      pickWeaponBarrel(LANE_RIGHT_X, dropY, {
+        weaponId: altWeaponId,
+        pairId: bossPairId,
+        isBubble: true,
+        skipCooldown: true,
+        skipSafeY: true,
+      })
+    );
+
     // Stage Clear Rewards & Breather before next stage
     const bonusSquad = Math.max(6 + state.stage * 2, Math.round(getSquadChunk(state.player.squad) * 1.1));
     modifySquad(bonusSquad, state.player.x, state.player.y - 52);
     state.stage++;
     state.stageTime = 0;
     state.stageDuration = 34 + Math.min(18, (state.stage - 1) * 3);
-    state.waveTimer = 3.0;
-    state.weaponBarrelCooldown = 8;
+    state.waveTimer = 3.4;
+    state.weaponBarrelCooldown = 5;
     spawnPopup(LANE_MID_X, state.logicalH * 0.36, `STAGE ${state.stage} START!`, '#22d3ee', 24);
     updateHUD();
   }
@@ -1497,8 +1630,7 @@
     if (p.badgePop > 0) p.badgePop = Math.max(0, p.badgePop - dt);
     if (p.overdriveTimer > 0) p.overdriveTimer = Math.max(0, p.overdriveTimer - dt);
     if (state.weaponBarrelCooldown > 0) {
-      const cdRate = p.weaponTier < state.stage ? 1.45 : 1.0;
-      state.weaponBarrelCooldown = Math.max(0, state.weaponBarrelCooldown - dt * cdRate);
+      state.weaponBarrelCooldown = Math.max(0, state.weaponBarrelCooldown - dt);
     }
     updateDirector(dt);
 
@@ -1541,7 +1673,7 @@
       if (state.bossSupportTimer <= 0) {
         state.bossSupportTimer = 4.8;
         const sideX = Math.random() < 0.5 ? LANE_LEFT_X - 24 : LANE_RIGHT_X + 24;
-        const barrel = canSpawnWeaponBarrel() && Math.random() < 0.45
+        const barrel = canSpawnWeaponBarrel() && Math.random() < 0.3
           ? pickWeaponBarrel(sideX, -45)
           : pickUtilityBarrel(sideX, -45);
         state.barrels.push(barrel);
@@ -1586,17 +1718,22 @@
                 damageEnemy(target, dmg, k);
               }
             }
-            // Splash also chips nearby barrels caught in the blast
+            // Splash also chips nearby unbroken barrels caught in the blast
             for (let k = state.barrels.length - 1; k >= 0; k--) {
               const bar = state.barrels[k];
+              if (bar.isBubble) continue;
               const bdx = bar.x - b.x;
               const bdy = bar.y - b.y;
               if (bdx * bdx + bdy * bdy <= (b.splash * 0.75 + bar.r) * (b.splash * 0.75 + bar.r)) {
                 bar.hp -= b.dmg * 0.65;
                 bar.hitFlash = 0.08;
                 if (bar.hp <= 0) {
-                  state.barrels.splice(k, 1);
-                  applyBarrelReward(bar);
+                  if (bar.rewardType === 'weapon_bubble') {
+                    crackWeaponBarrelToBubble(bar);
+                  } else {
+                    state.barrels.splice(k, 1);
+                    applyBarrelReward(bar);
+                  }
                 }
               }
             }
@@ -1624,9 +1761,10 @@
         continue;
       }
 
-      // 2) Bullet vs Barrels
+      // 2) Bullet vs Barrels (bullets pass right through soft weapon bubbles!)
       for (let j = state.barrels.length - 1; j >= 0; j--) {
         const bar = state.barrels[j];
+        if (bar.isBubble) continue;
         const dx = b.x - bar.x;
         const dy = b.y - bar.y;
         const hitR = bar.r + b.r;
@@ -1636,8 +1774,12 @@
           spawnParticles(b.x, b.y, '#fde68a', 3, 90, 2.2);
           sfx.playGateTick(true);
           if (bar.hp <= 0) {
-            state.barrels.splice(j, 1);
-            applyBarrelReward(bar);
+            if (bar.rewardType === 'weapon_bubble') {
+              crackWeaponBarrelToBubble(bar);
+            } else {
+              state.barrels.splice(j, 1);
+              applyBarrelReward(bar);
+            }
           }
           bulletConsumed = true;
           break;
@@ -1737,22 +1879,36 @@
       }
     }
 
-    // Update Barrels
+    // Update Barrels & Collectible Soft Weapon Bubbles
+    const barrelSquadHalfW = getSquadHalfWidth();
     for (let i = state.barrels.length - 1; i >= 0; i--) {
       const bar = state.barrels[i];
+      if (!bar) continue;
       bar.y += bar.vy * dt;
       bar.spin += dt * 4.5;
+      bar.bubbleTime += dt * 6.5;
       if (bar.hitFlash > 0) bar.hitFlash = Math.max(0, bar.hitFlash - dt);
 
-      // Barrel collides with player without being broken -> harmlessly knocked away or slight bump
-      const dx = bar.x - p.x;
-      const dy = bar.y - p.y;
-      const collR = bar.r + 20;
-      if (dx * dx + dy * dy <= collR * collR) {
-        spawnParticles(bar.x, bar.y, '#94a3b8', 10, 120, 3);
-        spawnPopup(bar.x, bar.y - 12, '파괴 실패!', '#94a3b8', 13);
-        state.barrels.splice(i, 1);
-        continue;
+      if (bar.isBubble) {
+        // Soft weapon bubble: must be physically touched by the player squad to equip/upgrade!
+        const hitX = Math.abs(bar.x - p.x) <= Math.min(44, barrelSquadHalfW * 0.72) + bar.r * 0.75;
+        const hitY = Math.abs(bar.y - p.y) <= bar.r + 22;
+        if (hitX && hitY) {
+          state.barrels.splice(i, 1);
+          pickupWeaponBubble(bar);
+          continue;
+        }
+      } else {
+        // Armored barrel collides with player without being broken -> harmlessly knocked away
+        const dx = bar.x - p.x;
+        const dy = bar.y - p.y;
+        const collR = bar.r + 20;
+        if (dx * dx + dy * dy <= collR * collR) {
+          spawnParticles(bar.x, bar.y, '#94a3b8', 10, 120, 3);
+          spawnPopup(bar.x, bar.y - 12, '파괴 실패!', '#94a3b8', 13);
+          state.barrels.splice(i, 1);
+          continue;
+        }
       }
 
       if (bar.y > state.logicalH + 50) {
@@ -2083,6 +2239,76 @@
       ctx.save();
       ctx.translate(bar.x, bar.y);
 
+      if (bar.isBubble) {
+        // Squishy glowing floating weapon bubble — touch with squad to absorb!
+        const wobbleX = 1 + Math.sin(bar.bubbleTime) * 0.08;
+        const wobbleY = 1 - Math.sin(bar.bubbleTime) * 0.08;
+        const floatY = Math.sin(bar.bubbleTime * 0.7) * 3;
+        ctx.translate(0, floatY);
+
+        // Soft pulsing outer halo
+        const haloAlpha = 0.22 + Math.sin(bar.bubbleTime * 1.2) * 0.1;
+        ctx.fillStyle = bar.accent;
+        ctx.globalAlpha = haloAlpha;
+        ctx.beginPath();
+        ctx.arc(0, 0, bar.r + 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // Jelly sphere with squash-and-stretch
+        ctx.save();
+        ctx.scale(wobbleX, wobbleY);
+        const orbGrad = ctx.createRadialGradient(-9, -10, 3, 0, 0, bar.r + 2);
+        orbGrad.addColorStop(0, 'rgba(255, 255, 255, 0.75)');
+        orbGrad.addColorStop(0.35, bar.accent);
+        orbGrad.addColorStop(1, 'rgba(15, 23, 42, 0.72)');
+        ctx.beginPath();
+        ctx.arc(0, 0, bar.r + 1, 0, Math.PI * 2);
+        ctx.fillStyle = orbGrad;
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        // Glossy bubble highlight reflection
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(-9, -10, 8, 4.5, -0.55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Weapon icon centered inside bubble
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '22px sans-serif';
+        ctx.fillText(bar.icon, 0, 1);
+
+        // Label pill above bubble
+        ctx.font = '900 11.5px "Pretendard", sans-serif';
+        const labelW = Math.max(66, ctx.measureText(bar.label).width + 16);
+        roundRectPath(ctx, -labelW * 0.5, -bar.r - 25, labelW, 19, 9);
+        ctx.fillStyle = 'rgba(9, 15, 29, 0.88)';
+        ctx.fill();
+        ctx.strokeStyle = bar.accent;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(bar.label, 0, -bar.r - 15);
+
+        // "TOUCH!" pickup hint pill below bubble
+        const hintW = 58;
+        roundRectPath(ctx, -hintW * 0.5, bar.r + 6, hintW, 15, 7);
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.88)';
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 9.5px "Pretendard", sans-serif';
+        ctx.fillText('먹기 ▼', 0, bar.r + 13.8);
+
+        ctx.restore();
+        continue;
+      }
+
       // Ground shadow
       ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
       ctx.beginPath();
@@ -2365,7 +2591,7 @@
     }
     soldiers.sort((a, b) => a.y - b.y);
 
-    const wColor = getWeaponForTier(p.weaponTier).color;
+    const wColor = getCurrentWeapon().color;
     for (const s of soldiers) {
       const bob = Math.sin(state.time * 14 + s.phase) * 1.7;
       const sx = s.x;
