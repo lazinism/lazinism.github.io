@@ -2,176 +2,326 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>BRIDGE BLITZ — 게이트 스쿼드 슈터</title>
-  <link rel="stylesheet" href="style.css?v=1.2.4" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>LAZINISM ARCADE — 순수 웹게임 모음</title>
+  <style>
+    :root {
+      --bg-deep: #060b16;
+      --bg-card: rgba(14, 23, 44, 0.88);
+      --border: rgba(148, 189, 255, 0.2);
+      --text-main: #f1f5ff;
+      --text-dim: #9ab0d1;
+      --cyan: #22d3ee;
+      --blue: #38bdf8;
+      --gold: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(34, 211, 238, 0.14), transparent 40%),
+        radial-gradient(circle at 80% 0%, rgba(37, 99, 235, 0.18), transparent 45%),
+        var(--bg-deep);
+      color: var(--text-main);
+      font-family: "Pretendard", "Segoe UI", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    }
+
+    .container {
+      width: min(100%, 960px);
+      margin: 0 auto;
+      padding: 36px 20px 64px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 34px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      color: var(--cyan);
+      background: rgba(34, 211, 238, 0.12);
+      border: 1px solid rgba(34, 211, 238, 0.32);
+      border-radius: 999px;
+      padding: 5px 14px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: clamp(30px, 6vw, 46px);
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      line-height: 1.08;
+      margin-bottom: 10px;
+    }
+
+    h1 span {
+      background: linear-gradient(90deg, #38bdf8, #22d3ee, #fbbf24);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .lead {
+      font-size: 14.5px;
+      color: var(--text-dim);
+      line-height: 1.55;
+    }
+
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 18px;
+    }
+
+    .game-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    a.game-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 24px 52px rgba(14, 165, 233, 0.22);
+    }
+
+    .game-card.soon {
+      opacity: 0.62;
+      border-style: dashed;
+      cursor: default;
+    }
+
+    .card-banner {
+      position: relative;
+      height: 132px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .card-emoji {
+      font-size: 54px;
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
+    }
+
+    .card-version {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(6, 11, 22, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #e2e8f0;
+    }
+
+    .card-genre {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(6, 11, 22, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: var(--cyan);
+    }
+
+    .card-body {
+      padding: 18px 18px 20px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 21px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+    }
+
+    .card-desc {
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--text-dim);
+      flex: 1;
+    }
+
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(148, 189, 255, 0.16);
+      border-radius: 8px;
+      padding: 3px 8px;
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 6px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(148, 189, 255, 0.14);
+    }
+
+    .best-badge {
+      font-size: 12px;
+      color: #fde68a;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .play-cta {
+      font-size: 13px;
+      font-weight: 800;
+      color: #ffffff;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      border-radius: 10px;
+      padding: 8px 14px;
+      box-shadow: 0 6px 18px rgba(14, 165, 233, 0.32);
+    }
+
+    .soon-cta {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-dim);
+    }
+
+    footer {
+      margin-top: 42px;
+      text-align: center;
+      font-size: 12px;
+      color: rgba(154, 176, 209, 0.58);
+    }
+  </style>
 </head>
 <body>
-  <div id="app">
-    <div id="game-shell">
-      <canvas id="game-canvas" aria-label="Bridge Blitz 게임 화면"></canvas>
+  <main class="container">
+    <header>
+      <div class="eyebrow">PURE HTML · JS WEB GAMES</div>
+      <h1>LAZINISM <span>ARCADE</span></h1>
+      <p class="lead">설치 없이 PC와 모바일 브라우저에서 바로 즐기는 순수 웹게임 모음</p>
+    </header>
 
-      <!-- Top HUD -->
-      <header id="hud" class="hidden" aria-live="polite">
-        <div class="hud-row">
-          <div class="hud-pill hud-stage">
-            <span class="hud-label">STAGE</span>
-            <strong id="hud-stage-val">1</strong>
-          </div>
-          <div class="hud-pill hud-score">
-            <span class="hud-label">SCORE</span>
-            <strong id="hud-score-val">0</strong>
-          </div>
-          <div class="hud-actions">
-            <button id="btn-mute" class="icon-btn" type="button" title="사운드 켜기/끄기" aria-label="사운드 토글">🔊</button>
-            <button id="btn-pause" class="icon-btn" type="button" title="일시정지 (P / Space)" aria-label="일시정지">⏸</button>
-          </div>
-        </div>
+    <section id="games-grid" class="games-grid" aria-label="웹게임 목록"></section>
 
-        <div class="hud-stats">
-          <div class="stat-chip weapon-chip">
-            <span id="hud-weapon-icon">🔫</span>
-            <span id="hud-weapon-name">라이플</span>
-          </div>
-          <div class="stat-chip">
-            <span class="stat-k">DMG</span>
-            <strong id="hud-dmg-val">10</strong>
-          </div>
-          <div id="hud-rof-chip" class="stat-chip rof-chip">
-            <div id="hud-rof-fill" class="rof-fill"></div>
-            <span class="stat-k">ROF</span>
-            <strong id="hud-rof-val">1.0x</strong>
-          </div>
-        </div>
+    <footer>
+      PC (키보드 · 마우스) &amp; 모바일 터치 지원 · 새 게임은 폴더 추가만으로 확장 가능
+    </footer>
+  </main>
 
-        <!-- Stage Progress / Boss HP Bar -->
-        <div id="progress-wrap">
-          <div class="progress-meta">
-            <span id="progress-label">웨이브 진행도</span>
-            <span id="progress-val">0%</span>
+  <script>
+    (() => {
+      'use strict';
+
+      // 새 게임을 추가할 때 아래 배열에 항목만 추가하면 자동으로 카드가 렌더링됩니다.
+      const GAMES = [
+        {
+          id: 'bridge-blitz',
+          title: 'BRIDGE BLITZ',
+          genre: 'GATE SQUAD SHOOTER',
+          version: 'v1.2.4',
+          icon: '🔫',
+          href: './bridge-blitz/index.html',
+          gradient: 'linear-gradient(135deg, #0c4a6e 0%, #1d4ed8 55%, #7c2d12 100%)',
+          description:
+            '다가오는 적 군대를 막을 것인가, 게이트와 무기 버블을 쏴서 분대를 키울 것인가! PC 좌우키 & 모바일 원터치 슬라이드 지원.',
+          tags: ['PC / 모바일', '5종 무기 강화', '적응형 난이도', '보스전'],
+          bestScoreKey: 'bridge_blitz_best_score_v1',
+          status: 'live',
+        },
+        {
+          id: 'coming-soon',
+          title: 'NEXT GAME',
+          genre: 'COMING SOON',
+          version: 'TBD',
+          icon: '🕹️',
+          href: '',
+          gradient: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
+          description:
+            '다음 순수 HTML+JS 웹게임이 이곳에 추가될 예정입니다.',
+          tags: ['준비 중'],
+          bestScoreKey: null,
+          status: 'soon',
+        },
+      ];
+
+      function readBestScore(key) {
+        if (!key) return null;
+        try {
+          const val = parseInt(localStorage.getItem(key) || '0', 10);
+          return Number.isFinite(val) && val > 0 ? val : 0;
+        } catch {
+          return null;
+        }
+      }
+
+      const grid = document.getElementById('games-grid');
+      GAMES.forEach((game) => {
+        const isLive = game.status === 'live';
+        const card = document.createElement(isLive ? 'a' : 'article');
+        card.className = isLive ? 'game-card' : 'game-card soon';
+        if (isLive) card.href = game.href;
+
+        const best = isLive ? readBestScore(game.bestScoreKey) : null;
+        const bestText = best !== null ? `🏆 최고 ${best.toLocaleString()}` : '';
+
+        card.innerHTML = `
+          <div class="card-banner" style="background: ${game.gradient}">
+            <span class="card-genre">${game.genre}</span>
+            <span class="card-version">${game.version}</span>
+            <span class="card-emoji" aria-hidden="true">${game.icon}</span>
           </div>
-          <div class="progress-track">
-            <div id="progress-fill"></div>
-          </div>
-        </div>
-      </header>
-
-      <!-- Boss Warning Banner -->
-      <div id="boss-banner" class="hidden" aria-hidden="true">
-        <div class="boss-banner-inner">
-          <span class="boss-warn">⚠ WARNING ⚠</span>
-          <strong id="boss-banner-name">IRON TITAN APPROACHING</strong>
-        </div>
-      </div>
-
-      <!-- Mobile Touch Slide Indicator -->
-      <div id="touch-bar" class="hidden" aria-hidden="true">
-        <div class="touch-track">
-          <div class="touch-arrows">◀ 좌우로 슬라이드 ▶</div>
-          <div id="touch-knob"></div>
-        </div>
-      </div>
-
-      <!-- Start Overlay -->
-      <section id="overlay-start" class="overlay">
-        <div class="modal-card">
-          <div class="badge">SQUAD GATE SHOOTER</div>
-          <h1 class="game-title">BRIDGE<br /><span>BLITZ</span></h1>
-          <p class="subtitle">
-            다가오는 <strong>적 군대</strong>를 막을 것인가,<br />
-            <strong>게이트와 배럴</strong>을 쏴서 아군을 키울 것인가!
-          </p>
-
-          <div class="tips-grid">
-            <div class="tip-item">
-              <span class="tip-icon red">−5 → +8</span>
-              <div>
-                <strong>게이트 사격</strong>
-                <p>빨간 게이트도 계속 쏘면 파란 버프로 역전됩니다.</p>
-              </div>
+          <div class="card-body">
+            <h2 class="card-title">${game.title}</h2>
+            <p class="card-desc">${game.description}</p>
+            <div class="card-tags">
+              ${game.tags.map((t) => `<span class="tag">${t}</span>`).join('')}
             </div>
-            <div class="tip-item">
-              <span class="tip-icon gold">🫧</span>
-              <div>
-                <strong>무기 버블 자유 강화</strong>
-                <p>무기 배럴을 깨면 말랑한 버블이 됩니다. 원하는 무기만 몸으로 먹어 강화하세요!</p>
-              </div>
-            </div>
-            <div class="tip-item">
-              <span class="tip-icon cyan">◀ ▶</span>
-              <div>
-                <strong>간편한 좌우 조작</strong>
-                <p>PC: A / D 또는 ← / → · 모바일: 화면 좌우 슬라이드</p>
-              </div>
+            <div class="card-footer">
+              <span class="best-badge">${bestText}</span>
+              ${isLive ? '<span class="play-cta">플레이 ▶</span>' : '<span class="soon-cta">준비 중</span>'}
             </div>
           </div>
-
-          <div class="best-row">
-            <span>최고 점수</span>
-            <strong id="start-best-score">0</strong>
-          </div>
-
-          <button id="btn-start" class="primary-btn" type="button">출격하기</button>
-        </div>
-        <div id="version-tag" class="version-tag" aria-label="게임 버전">v1.2.4</div>
-      </section>
-
-      <!-- Pause Overlay -->
-      <section id="overlay-pause" class="overlay hidden">
-        <div class="modal-card compact">
-          <h2>일시정지</h2>
-          <p class="subtitle">잠시 숨을 고르고 전장으로 복귀하세요.</p>
-          <div class="btn-stack">
-            <button id="btn-resume" class="primary-btn" type="button">계속하기</button>
-            <button id="btn-restart-pause" class="secondary-btn" type="button">처음부터 다시</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Game Over Overlay -->
-      <section id="overlay-gameover" class="overlay hidden">
-        <div class="modal-card">
-          <div class="badge danger">SQUAD WIPED</div>
-          <h2>작전 종료</h2>
-          <p id="gameover-reason" class="subtitle">적 군대가 방어선을 돌파했습니다.</p>
-
-          <div class="result-grid">
-            <div class="result-box">
-              <span>최종 점수</span>
-              <strong id="res-score">0</strong>
-            </div>
-            <div class="result-box">
-              <span>최고 기록</span>
-              <strong id="res-best">0</strong>
-            </div>
-            <div class="result-box">
-              <span>도달 스테이지</span>
-              <strong id="res-stage">1</strong>
-            </div>
-            <div class="result-box">
-              <span>최대 분대 수</span>
-              <strong id="res-max-squad">1</strong>
-            </div>
-            <div class="result-box">
-              <span>처치한 적</span>
-              <strong id="res-kills">0</strong>
-            </div>
-            <div class="result-box">
-              <span>보스 격파</span>
-              <strong id="res-bosses">0</strong>
-            </div>
-          </div>
-
-          <div id="new-record-tag" class="new-record hidden">🏆 NEW BEST RECORD!</div>
-
-          <button id="btn-retry" class="primary-btn" type="button">다시 도전하기</button>
-        </div>
-        <div class="version-tag" aria-label="게임 버전">v1.2.4</div>
-      </section>
-    </div>
-  </div>
-
-  <script src="audio.js?v=1.2.4"></script>
-  <script src="game.js?v=1.2.4"></script>
+        `;
+        grid.appendChild(card);
+      });
+    })();
+  </script>
 </body>
 </html>
