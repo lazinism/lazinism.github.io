@@ -1,0 +1,9 @@
+# 테스트·검증용 임시 스크립트 및 스크린샷 제외
+**/run_verify.py
+**/verify_*.png
+
+# 불필요한 캐시 및 시스템 파일 제외
+__pycache__/
+node_modules/
+.DS_Store
+Thumbs.db
