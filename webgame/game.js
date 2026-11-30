@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.2.2';
+  const APP_VERSION = 'v1.2.3';
   const STORAGE_BEST_KEY = 'bridge_blitz_best_score_v1';
 
   const LOGICAL_W = 450;
@@ -2745,6 +2745,11 @@
         e.preventDefault();
         resumeGame();
       }
+    } else if (e.key === 'Alt' || e.code === 'AltLeft' || e.code === 'AltRight') {
+      // Prevent Windows browser menu bar from stealing focus on a bare Alt tap
+      if (state.mode === 'playing') {
+        e.preventDefault();
+      }
     } else if (e.code === 'KeyP' || e.code === 'Space' || e.code === 'Escape') {
       if (state.mode === 'playing') {
         e.preventDefault();
@@ -2761,6 +2766,10 @@
       state.keys.left = false;
     } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
       state.keys.right = false;
+    } else if (e.key === 'Alt' || e.code === 'AltLeft' || e.code === 'AltRight') {
+      if (state.mode === 'playing') {
+        e.preventDefault();
+      }
     }
   });
 
@@ -2770,7 +2779,11 @@
     state.pointer.active = false;
     state.pointer.id = null;
     if (state.mode === 'playing') {
-      pauseGame();
+      setTimeout(() => {
+        if (state.mode === 'playing' && (document.hidden || !document.hasFocus())) {
+          pauseGame();
+        }
+      }, 0);
     }
   }
 
