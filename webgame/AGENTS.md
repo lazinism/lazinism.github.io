@@ -1,0 +1,56 @@
+# LAZINISM ARCADE (`webgame/`) 공통 개발 규칙
+
+이 폴더(`lazinism.github.io/webgame/`)는 **설치 없이 PC와 모바일 브라우저에서 링크 하나로 즉시 실행되는 무설치 웹게임 아케이드**입니다.
+새로운 대화창에서 허브나 신규 게임을 작업할 때 아래 규칙을 기본으로 따릅니다.
+
+---
+
+## 1. 핵심 기조 (무설치 · 크로스 디바이스)
+- **무설치 정적 배포**: GitHub Pages(`https://lazinism.github.io/webgame/`) 및 로컬 `file://` 직접 실행 모두 정상 동작해야 합니다.
+  - 빌드 단계 없이 실행 가능해야 하며, 필요 시 경량 라이브러리(`Three.js`, `Matter.js`, `PixiJS`, `Phaser`, `Tone.js` 등)는 **CDN**으로 로드할 수 있습니다.
+  - 가능하면 ES 모듈(`type="module"`) 대신 일반 `<script>`를 사용해 로컬 `file://` 직접 열기에서도 CORS 오류 없이 동작하게 합니다(CDN ESM이 꼭 필요한 경우에만 예외).
+- **PC + 모바일 동시 대응**:
+  - **PC**: 키보드(WASD / 방향키 / Space·P 일시정지 / Enter 시작·재시작) + 마우스 지원
+  - **모바일**: 터치 친화 UI(원터치 슬라이드·드래그·탭), 반응형 `100dvh` 레이아웃, `touch-action: none` · `user-select: none` · iOS Safari `touchmove` 스크롤 방지 적용
+
+---
+
+## 2. 디렉토리 구조 & 새 게임 추가 규칙
+```text
+webgame/
+├── AGENTS.md               ← 본 공통 규칙 파일
+├── index.html              ← LAZINISM ARCADE 허브 페이지 (`GAMES` 배열로 목록 관리)
+├── bridge-blitz/           ← 게이트 스쿼드 슈터 (독립 폴더)
+│   ├── index.html
+│   ├── style.css
+│   ├── game.js
+│   └── audio.js
+└── <new-game-slug>/        ← 신규 게임은 모두 소문자 케밥케이스 하위 폴더에 독립 구성
+```
+
+### 신규 게임 필수 체크리스트
+1. **독립 하위 폴더**: `webgame/<game-slug>/` 안에 모든 파일 배치.
+2. **허브 복귀 버튼**: 시작 화면 및 게임오버 화면 좌측 상단에 `← 게임 목록` 링크(`href="../index.html"`) 배치.
+3. **버전 배지 & 캐시 버스팅**:
+   - 시작 화면과 종료 화면 우측 하단에 작은 버전 배지(`vX.Y.Z`) 표시 (`APP_VERSION` 상수로 동기화).
+   - `index.html`에서 로드하는 CSS/JS에 `?v=X.Y.Z` 쿼리 파라미터를 붙여 브라우저 캐시 방지.
+4. **자동 일시정지**:
+   - `window.blur`, `document.visibilitychange`(`document.hidden`), `window.pagehide` 시 입력 상태 초기화 후 즉시 일시정지.
+   - Windows 브라우저 단독 `Alt` 입력(`keydown`/`keyup`)에는 플레이 중 `e.preventDefault()`를 걸어 메뉴바 포커스 이탈 오작동 방지.
+5. **로컬 최고 기록**: `localStorage`에 고유 키(예: `<game_slug>_best_score_v1`)로 저장.
+6. **허브 등록**: 새 게임이 플레이 가능해지거나 버전이 올라가면 `webgame/index.html`의 `GAMES` 배열에 항목/버전을 반영(`bestScoreKey` 연결 시 허브 카드에도 최고 기록 표시).
+
+---
+
+## 3. 대화창 역할 분리 운영 규칙
+- **Bridge Blitz 관리 대화창**: `webgame/bridge-blitz/` 작업 전담.
+- **웹게임 허브 관리 대화창**: `webgame/index.html` 및 아케이드 공통 UI/정책 작업 전담.
+- **신규 게임 제작 대화창**: 게임당 1개 대화창을 열어 `webgame/<game-slug>/` 작업 전담.
+- 여러 대화창을 동시에 열었을 때 `git add / commit / push`가 동시에 겹치지 않도록 주의합니다.
+
+---
+
+## 4. Git 커밋 규칙
+- 이 저장소의 상위 `.git`은 `lazinism.github.io` 루트에 있습니다.
+- 로컬 Git에 전역 `user.name`/`user.email`이 비어 있을 수 있으므로 커밋 시 기존 저장소 작성자(`귀챠니즘 <yjm0003@naver.com>`)를 사용합니다.
+- 사용자가 명시적으로 요청할 때만 `git push`를 수행합니다.
