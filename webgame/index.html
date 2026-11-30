@@ -241,7 +241,7 @@
     <section id="games-grid" class="games-grid" aria-label="웹게임 목록"></section>
 
     <footer>
-      PC (키보드 · 마우스) &amp; 모바일 터치 지원 · 새 게임은 폴더 추가만으로 확장 가능
+      PC (키보드 · 마우스) &amp; 모바일 터치 지원
     </footer>
   </main>
 
@@ -283,7 +283,7 @@
           id: 'coming-soon',
           title: 'NEXT GAME',
           genre: 'COMING SOON',
-          version: 'TBD',
+          version: '',
           icon: '🕹️',
           href: '',
           gradient: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
@@ -318,7 +318,7 @@
         card.innerHTML = `
           <div class="card-banner" style="background: ${game.gradient}">
             <span class="card-genre">${game.genre}</span>
-            <span class="card-version">${game.version}</span>
+            ${game.version ? `<span class="card-version">${game.version}</span>` : ''}
             <span class="card-emoji" aria-hidden="true">${game.icon}</span>
           </div>
           <div class="card-body">
