@@ -12,8 +12,9 @@
   let stickCenterX = 0;
   let stickCenterY = 0;
   let stickRadius = 38;
-  let touchMove = 0;
-  let touchTurn = 0;
+  let touchDx = 0;
+  let touchDy = 0;
+  let touchAimOnly = false;
 
   let callbacks = {
     isPlaying: () => false,
@@ -25,8 +26,9 @@
 
   function resetTouchStick() {
     stickPointerId = null;
-    touchMove = 0;
-    touchTurn = 0;
+    touchDx = 0;
+    touchDy = 0;
+    touchAimOnly = false;
     if (stickKnobEl) {
       stickKnobEl.style.transform = 'translate(-50%, -50%)';
     }
@@ -53,10 +55,28 @@
       stickKnobEl.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`;
     }
 
-    const normX = dx / stickRadius;
-    const normY = dy / stickRadius;
-    touchTurn = Math.abs(normX) < 0.16 ? 0 : Math.max(-1, Math.min(1, normX * 1.15));
-    touchMove = Math.abs(normY) < 0.16 ? 0 : Math.max(-1, Math.min(1, -normY * 1.15));
+    const normMag = Math.min(1, dist / stickRadius);
+    if (normMag < 0.14) {
+      touchDx = 0;
+      touchDy = 0;
+      touchAimOnly = false;
+      return;
+    }
+
+    const inv = 1 / (dist || 1);
+    const ux = dx * inv;
+    const uy = dy * inv;
+    // 살짝 밀면(14%~42%) 제자리 360° 미세 조준, 더 밀면 해당 방향으로 직관 이동
+    if (normMag < 0.42) {
+      touchDx = ux;
+      touchDy = uy;
+      touchAimOnly = true;
+    } else {
+      const speedRatio = Math.min(1, (normMag - 0.32) / 0.58);
+      touchDx = ux * speedRatio;
+      touchDy = uy * speedRatio;
+      touchAimOnly = false;
+    }
   }
 
   function bindTouchControls() {
@@ -108,7 +128,6 @@
   }
 
   function handleKeyDown(e) {
-    // Windows 브라우저 단독 Alt 포커스 이탈 방지
     if (callbacks.isPlaying() && (e.key === 'Alt' || e.code === 'AltLeft' || e.code === 'AltRight')) {
       e.preventDefault();
     }
@@ -140,7 +159,7 @@
       e.preventDefault();
     }
 
-    if (!e.repeat && (e.code === 'Space' || e.code === 'KeyQ')) {
+    if (!e.repeat && e.code === 'Space') {
       pendingFire = true;
     }
 
@@ -175,19 +194,39 @@
   }
 
   function consumeInput() {
-    const clamp = (v) => Math.max(-1, Math.min(1, v));
-    const move =
-      (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) -
-      (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) +
-      touchMove;
-    const turn =
+    const keyX =
       (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) -
-      (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) +
-      touchTurn;
+      (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+    const keyY =
+      (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) -
+      (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0);
+    const aimTurn = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0);
+
+    let dx = keyX;
+    let dy = keyY;
+    let aimOnly = false;
+
+    if (dx !== 0 || dy !== 0) {
+      const inv = 1 / Math.hypot(dx, dy);
+      dx *= inv;
+      dy *= inv;
+    } else if (touchDx !== 0 || touchDy !== 0) {
+      dx = touchDx;
+      dy = touchDy;
+      aimOnly = touchAimOnly;
+    }
 
     const fire = pendingFire;
     pendingFire = false;
-    return { move: clamp(move), turn: clamp(turn), fireEdge: fire };
+
+    return {
+      direct: true,
+      dx,
+      dy,
+      aimTurn,
+      aimOnly,
+      fireEdge: fire,
+    };
   }
 
   window.RicochetInput = {

@@ -241,6 +241,37 @@
     if (tank.stunTimer > 0) {
       tank.vx = 0;
       tank.vy = 0;
+    } else if (input.direct) {
+      const dx = input.dx || 0;
+      const dy = input.dy || 0;
+      const mag = Math.min(1, Math.hypot(dx, dy));
+      const aimTurn = clamp(input.aimTurn || 0, -1, 1);
+
+      if (aimTurn !== 0) {
+        tank.angle = normalizeAngle(tank.angle + aimTurn * C.TANK_FINE_TURN_SPEED * dt);
+      } else if (mag > 0.05) {
+        const targetAng = Math.atan2(dy, dx);
+        const diff = normalizeAngle(targetAng - tank.angle);
+        const maxStep = C.TANK_DIRECT_TURN_SPEED * dt;
+        tank.angle =
+          Math.abs(diff) <= maxStep
+            ? targetAng
+            : normalizeAngle(tank.angle + (diff > 0 ? maxStep : -maxStep));
+      }
+
+      if (mag > 0.05 && !input.aimOnly) {
+        const inv = 1 / Math.hypot(dx, dy);
+        const speed = C.TANK_FORWARD_SPEED * mag;
+        tank.vx = dx * inv * speed;
+        tank.vy = dy * inv * speed;
+        tank.x += tank.vx * dt;
+        tank.y += tank.vy * dt;
+        tank.treadOffset += speed * dt;
+        resolveTankWalls(tank, state.maze);
+      } else {
+        tank.vx = 0;
+        tank.vy = 0;
+      }
     } else {
       const move = clamp(input.move || 0, -1, 1);
       const turn = clamp(input.turn || 0, -1, 1);

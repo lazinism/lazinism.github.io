@@ -15,23 +15,34 @@
   let remoteInputs = {};
   let snapAcc = 0;
   let guestInputAcc = 0;
-  let lastMove = 0;
-  let lastTurn = 0;
+  let lastDx = 0;
+  let lastDy = 0;
+  let lastAimTurn = 0;
+  let lastAimOnly = false;
 
   function resetRemoteInputs() {
     remoteInputs = {};
     snapAcc = 0;
     guestInputAcc = 0;
-    lastMove = 0;
-    lastTurn = 0;
+    lastDx = 0;
+    lastDy = 0;
+    lastAimTurn = 0;
+    lastAimOnly = false;
   }
 
   function consumeRemoteInput(slot) {
     const rInp = remoteInputs[slot];
-    if (!rInp) return { move: 0, turn: 0, fireEdge: false };
+    if (!rInp) return { direct: true, dx: 0, dy: 0, aimTurn: 0, aimOnly: false, fireEdge: false };
     const fire = !!rInp.pendingFire;
     rInp.pendingFire = false;
-    return { move: rInp.move, turn: rInp.turn, fireEdge: fire };
+    return {
+      direct: true,
+      dx: rInp.dx,
+      dy: rInp.dy,
+      aimTurn: rInp.aimTurn,
+      aimOnly: rInp.aimOnly,
+      fireEdge: fire,
+    };
   }
 
   function buildOnlineSlotConfigs() {
@@ -208,12 +219,25 @@
   function tickGuest(dt, roundState, localInput) {
     guestInputAcc += dt;
     const changed =
-      localInput.move !== lastMove || localInput.turn !== lastTurn || localInput.fireEdge;
+      localInput.dx !== lastDx ||
+      localInput.dy !== lastDy ||
+      localInput.aimTurn !== lastAimTurn ||
+      localInput.aimOnly !== lastAimOnly ||
+      localInput.fireEdge;
     if (changed || guestInputAcc >= C.NET_INPUT_INTERVAL) {
       guestInputAcc = 0;
-      lastMove = localInput.move;
-      lastTurn = localInput.turn;
-      Net.send({ t: 'IN', m: localInput.move, r: localInput.turn, f: localInput.fireEdge ? 1 : 0 });
+      lastDx = localInput.dx;
+      lastDy = localInput.dy;
+      lastAimTurn = localInput.aimTurn;
+      lastAimOnly = localInput.aimOnly;
+      Net.send({
+        t: 'IN',
+        dx: Math.round(localInput.dx * 100) / 100,
+        dy: Math.round(localInput.dy * 100) / 100,
+        at: localInput.aimTurn,
+        ao: localInput.aimOnly ? 1 : 0,
+        f: localInput.fireEdge ? 1 : 0,
+      });
     }
 
     if (!roundState) return;
@@ -289,9 +313,13 @@
       const slotCfg = gameApi.getSlotConfigs().find((s) => s.peerId === senderPeerId);
       if (!slotCfg) return;
       const slot = slotCfg.slot;
-      if (!remoteInputs[slot]) remoteInputs[slot] = { move: 0, turn: 0, pendingFire: false };
-      remoteInputs[slot].move = msg.m;
-      remoteInputs[slot].turn = msg.r;
+      if (!remoteInputs[slot]) {
+        remoteInputs[slot] = { dx: 0, dy: 0, aimTurn: 0, aimOnly: false, pendingFire: false };
+      }
+      remoteInputs[slot].dx = msg.dx || 0;
+      remoteInputs[slot].dy = msg.dy || 0;
+      remoteInputs[slot].aimTurn = msg.at || 0;
+      remoteInputs[slot].aimOnly = !!msg.ao;
       if (msg.f) remoteInputs[slot].pendingFire = true;
       return;
     }

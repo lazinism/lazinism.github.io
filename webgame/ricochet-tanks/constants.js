@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.0.1';
 
   const STORAGE_KEYS = {
     BEST_STREAK: 'ricochet_tanks_best_score_v1',
@@ -26,7 +26,9 @@
   const TANK_RADIUS = 16;
   const TANK_FORWARD_SPEED = 172;
   const TANK_REVERSE_SPEED = 118;
-  const TANK_TURN_SPEED = 3.45; // rad/s
+  const TANK_TURN_SPEED = 3.45;        // AI용 회전 속도 (rad/s)
+  const TANK_DIRECT_TURN_SPEED = 11.5; // 직관 이동 시 차체 정렬 속도
+  const TANK_FINE_TURN_SPEED = 2.6;    // Q/E 제자리 미세 조준 속도
   const MUZZLE_OFFSET = 21;
 
   // Firing Recoil Stun & Cooldown
@@ -124,6 +126,8 @@
     TANK_FORWARD_SPEED,
     TANK_REVERSE_SPEED,
     TANK_TURN_SPEED,
+    TANK_DIRECT_TURN_SPEED,
+    TANK_FINE_TURN_SPEED,
     MUZZLE_OFFSET,
     FIRE_STUN_SEC,
     FIRE_COOLDOWN_SEC,

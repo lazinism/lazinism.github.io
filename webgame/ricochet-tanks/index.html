@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>RICOCHET TANKS — 미로 도탄 탱크 배틀</title>
-  <link rel="stylesheet" href="style.css?v=1.0.0" />
-  <link rel="stylesheet" href="overlays.css?v=1.0.0" />
+  <link rel="stylesheet" href="style.css?v=1.0.1" />
+  <link rel="stylesheet" href="overlays.css?v=1.0.1" />
 </head>
 <body>
   <div id="app">
@@ -101,9 +101,9 @@
           <!-- Mode Panel: Solo -->
           <div id="panel-solo" class="mode-panel">
             <div class="tips-box">
-              <div class="tip-row"><strong>이동·회전</strong><span>PC: W/S·↑/↓ 전후진, A/D·←/→ 회전 · 모바일: 좌측 스틱</span></div>
-              <div class="tip-row"><strong>포격 &amp; 경직</strong><span>Space(또는 발사 버튼) 사격 시 약 0.3초 반동 경직!</span></div>
-              <div class="tip-row"><strong>서든데스</strong><span>42초 경과 시 외곽부터 자기장이 좁혀옵니다.</span></div>
+              <div class="tip-row"><strong>직관 이동</strong><span>WASD·방향키로 8방향 바로 이동 · 모바일은 360° 스틱</span></div>
+              <div class="tip-row"><strong>미세 조준</strong><span>PC: Q / E 제자리 회전 · 모바일: 스틱을 살짝 기울여 조준</span></div>
+              <div class="tip-row"><strong>포격 &amp; 경직</strong><span>Space 발사 시 0.28초 반동 경직 · 라이프 3칸 · 42초 자기장</span></div>
             </div>
             <button id="btn-start-solo" class="primary-btn" type="button">싱글 매치 시작 (4인전)</button>
           </div>
@@ -163,7 +163,7 @@
             <button id="btn-start-spectate" class="primary-btn" type="button">AI 4인 배틀 관전 시작</button>
           </div>
         </div>
-        <div id="version-tag" class="version-tag" aria-label="게임 버전">v1.0.0</div>
+        <div id="version-tag" class="version-tag" aria-label="게임 버전">v1.0.1</div>
       </section>
 
       <!-- Pause Overlay -->
@@ -193,7 +193,7 @@
             <button id="btn-gameover-home" class="secondary-btn" type="button">타이틀로</button>
           </div>
         </div>
-        <div class="version-tag" aria-label="게임 버전">v1.0.0</div>
+        <div class="version-tag" aria-label="게임 버전">v1.0.1</div>
       </section>
 
     </div>
@@ -205,17 +205,17 @@
     }
   </script>
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-  <script src="constants.js?v=1.0.0"></script>
-  <script src="audio.js?v=1.0.0"></script>
-  <script src="maze.js?v=1.0.0"></script>
-  <script src="physics.js?v=1.0.0"></script>
-  <script src="ai.js?v=1.0.0"></script>
-  <script src="net.js?v=1.0.0"></script>
-  <script src="fx.js?v=1.0.0"></script>
-  <script src="renderer.js?v=1.0.0"></script>
-  <script src="input.js?v=1.0.0"></script>
-  <script src="ui.js?v=1.0.0"></script>
-  <script src="net_sync.js?v=1.0.0"></script>
-  <script src="game.js?v=1.0.0"></script>
+  <script src="constants.js?v=1.0.1"></script>
+  <script src="audio.js?v=1.0.1"></script>
+  <script src="maze.js?v=1.0.1"></script>
+  <script src="physics.js?v=1.0.1"></script>
+  <script src="ai.js?v=1.0.1"></script>
+  <script src="net.js?v=1.0.1"></script>
+  <script src="fx.js?v=1.0.1"></script>
+  <script src="renderer.js?v=1.0.1"></script>
+  <script src="input.js?v=1.0.1"></script>
+  <script src="ui.js?v=1.0.1"></script>
+  <script src="net_sync.js?v=1.0.1"></script>
+  <script src="game.js?v=1.0.1"></script>
 </body>
 </html>
