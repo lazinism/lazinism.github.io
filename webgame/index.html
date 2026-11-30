@@ -257,7 +257,7 @@
           genre: 'GATE SQUAD SHOOTER',
           version: 'v1.2.4',
           icon: '🔫',
-          href: './bridge-blitz/index.html',
+          href: './bridge-blitz/',
           gradient: 'linear-gradient(135deg, #0c4a6e 0%, #1d4ed8 55%, #7c2d12 100%)',
           description:
             '다가오는 적 군대를 막을 것인가, 게이트와 무기 버블을 쏴서 분대를 키울 것인가! PC 좌우키 & 모바일 원터치 슬라이드 지원.',
@@ -271,7 +271,7 @@
           genre: 'HYPER RICOCHET BREAKOUT',
           version: 'v1.0.4',
           icon: '💥',
-          href: './breach-breaker/index.html',
+          href: './breach-breaker/',
           gradient: 'linear-gradient(135deg, #083344 0%, #0284c7 48%, #a21caf 100%)',
           description:
             '좁은 틈새로 공을 찔러 넣으면 봉인된 내부 금고가 와다다다 대폭발! 멀티볼 분열 · 연쇄 폭탄 · 오버드라이브 벽돌깨기.',
@@ -305,12 +305,15 @@
         }
       }
 
+      const isFileProtocol = location.protocol === 'file:';
       const grid = document.getElementById('games-grid');
       GAMES.forEach((game) => {
         const isLive = game.status === 'live';
         const card = document.createElement(isLive ? 'a' : 'article');
         card.className = isLive ? 'game-card' : 'game-card soon';
-        if (isLive) card.href = game.href;
+        if (isLive) {
+          card.href = isFileProtocol && game.href.endsWith('/') ? `${game.href}index.html` : game.href;
+        }
 
         const best = isLive ? readBestScore(game.bestScoreKey) : null;
         const bestText = best !== null ? `🏆 최고 ${best.toLocaleString()}` : '';

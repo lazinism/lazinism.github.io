@@ -74,7 +74,7 @@
 
       <!-- Start Overlay -->
       <section id="overlay-start" class="overlay">
-        <a class="hub-back-link" href="../index.html">← 게임 목록</a>
+        <a class="hub-back-link" href="../">← 게임 목록</a>
         <div class="modal-card">
           <div class="badge">SQUAD GATE SHOOTER</div>
           <h1 class="game-title">BRIDGE<br /><span>BLITZ</span></h1>
@@ -131,7 +131,7 @@
 
       <!-- Game Over Overlay -->
       <section id="overlay-gameover" class="overlay hidden">
-        <a class="hub-back-link" href="../index.html">← 게임 목록</a>
+        <a class="hub-back-link" href="../">← 게임 목록</a>
         <div class="modal-card">
           <div class="badge danger">SQUAD WIPED</div>
           <h2>작전 종료</h2>
@@ -173,6 +173,11 @@
     </div>
   </div>
 
+  <script>
+    if (location.protocol === 'file:') {
+      document.querySelectorAll('a[href="../"]').forEach((a) => (a.href = '../index.html'));
+    }
+  </script>
   <script src="audio.js?v=1.2.4"></script>
   <script src="game.js?v=1.2.4"></script>
 </body>

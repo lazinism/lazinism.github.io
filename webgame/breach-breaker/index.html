@@ -78,7 +78,7 @@
 
       <!-- Start Overlay -->
       <section id="overlay-start" class="overlay">
-        <a class="hub-back-link" href="../index.html">← 게임 목록</a>
+        <a class="hub-back-link" href="../">← 게임 목록</a>
         <div class="modal-card">
           <div class="badge">HYPER RICOCHET BREAKOUT</div>
           <h1 class="game-title">BREACH<br /><span>BREAKER</span></h1>
@@ -129,14 +129,14 @@
           <div class="btn-stack">
             <button id="btn-resume" class="primary-btn" type="button">계속하기</button>
             <button id="btn-restart-pause" class="secondary-btn" type="button">처음부터 다시</button>
-            <a class="secondary-link" href="../index.html">← 게임 목록으로</a>
+            <a class="secondary-link" href="../">← 게임 목록으로</a>
           </div>
         </div>
       </section>
 
       <!-- Game Over Overlay -->
       <section id="overlay-gameover" class="overlay hidden">
-        <a class="hub-back-link" href="../index.html">← 게임 목록</a>
+        <a class="hub-back-link" href="../">← 게임 목록</a>
         <div class="modal-card">
           <div class="badge danger">BREACH TERMINATED</div>
           <h2>작전 종료</h2>
@@ -178,6 +178,11 @@
     </div>
   </div>
 
+  <script>
+    if (location.protocol === 'file:') {
+      document.querySelectorAll('a[href="../"]').forEach((a) => (a.href = '../index.html'));
+    }
+  </script>
   <script src="audio.js?v=1.0.4"></script>
   <script src="game.js?v=1.0.4"></script>
 </body>
