@@ -348,12 +348,18 @@
       const speed = parseFloat(el.selectSpectateSpeed.value) || 1;
       startMatch(
         C.MODES.SPECTATE,
-        C.TANK_PRESETS.map((p, idx) => ({
-          slot: idx,
-          name: p.botName,
-          isBot: true,
-          active: true,
-        })),
+        C.TANK_PRESETS.map((p, idx) => {
+          const profileKey = C.SPECTATE_PERSONALITIES[idx] || 'balanced';
+          const tag = C.AI_PROFILES[profileKey].tag;
+          const baseName = p.botName.replace(' 봇', '');
+          return {
+            slot: idx,
+            name: tag ? `${baseName}·${tag}` : p.botName,
+            isBot: true,
+            aiProfile: profileKey,
+            active: true,
+          };
+        }),
         wins,
         speed
       );

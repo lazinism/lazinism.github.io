@@ -23,6 +23,7 @@
         slot: idx,
         name: cfg.name,
         isBot: !!cfg.isBot,
+        aiProfile: cfg.aiProfile || 'balanced',
         active: cfg.active !== false,
         alive: cfg.active !== false,
         hp: cfg.active !== false ? C.TANK_MAX_HP : 0,

@@ -126,16 +126,16 @@
     return { hitEnemy: false, selfRisk: false, bounces };
   }
 
-  function findThreatBullet(state, tank) {
+  function findThreatBullet(state, tank, prof) {
     let worst = null;
-    let bestTime = 0.55;
+    let bestTime = prof.evadeTime;
     for (let i = 0; i < state.bullets.length; i++) {
       const b = state.bullets[i];
       if (b.ownerSlot === tank.slot && (b.bounces < 1 || b.traveledDist < 32)) continue;
       const dx = tank.x - b.x;
       const dy = tank.y - b.y;
       const dist = Math.hypot(dx, dy);
-      if (dist > 145) continue;
+      if (dist > prof.evadeDist) continue;
       const dot = dx * b.vx + dy * b.vy;
       if (dot <= 0) continue;
       const t = dot / (C.BULLET_SPEED * C.BULLET_SPEED);
@@ -153,6 +153,7 @@
   function computeInput(state, tank, dt) {
     if (!tank.alive) return { move: 0, turn: 0, fireEdge: false };
 
+    const prof = C.AI_PROFILES[tank.aiProfile] || C.AI_PROFILES.balanced;
     const ai = tank.aiState;
     ai.thinkTimer -= dt;
 
@@ -186,11 +187,10 @@
     ai.thinkTimer = 0.1 + Math.random() * 0.05;
 
     // 1. 위험 탄환 회피 우선
-    const threat = findThreatBullet(state, tank);
+    const threat = findThreatBullet(state, tank, prof);
     if (threat) {
       const bx = threat.vx / C.BULLET_SPEED;
       const by = threat.vy / C.BULLET_SPEED;
-      // 탄환 진행 수직 벡터 중 탱크에서 멀어지는 쪽 선택
       const cross = bx * (tank.y - threat.y) - by * (tank.x - threat.x);
       const evadeAngle = Math.atan2(by, bx) + (cross >= 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
       const diff = P.normalizeAngle(evadeAngle - tank.angle);
@@ -200,14 +200,19 @@
       return { move: ai.cachedMove, turn: ai.cachedTurn, fireEdge: false };
     }
 
-    // 2. 가장 가까운 생존 적 찾기
+    // 2. 성격에 따른 타겟 선정 (가장 가까운 적 vs 체력 낮은 어부지리 타겟)
     let target = null;
+    let bestScore = Infinity;
     let bestDist = Infinity;
+    let aliveEnemies = 0;
     for (let i = 0; i < state.tanks.length; i++) {
       const other = state.tanks[i];
       if (!other.alive || other.slot === tank.slot) continue;
+      aliveEnemies++;
       const d = Math.hypot(other.x - tank.x, other.y - tank.y);
-      if (d < bestDist) {
+      const score = prof.targetMode === 'weakest' ? other.hp * 260 + d : d;
+      if (score < bestScore) {
+        bestScore = score;
         bestDist = d;
         target = other;
       }
@@ -220,28 +225,27 @@
       return { move: 0, turn: 0, fireEdge: false };
     }
 
-    // 3. 사격 가능 판정 (현재 조준각 우선 + 벽 코앞 자폭 회피)
+    // 3. 사격 가능 판정 (성격별 도탄 사거리·탄 상한 반영)
     let wantFire = false;
-    if (tank.cooldownTimer <= 0 && tank.bulletsActive < C.MAX_ACTIVE_BULLETS - 1) {
-      const currentTrace = traceShot(state, tank, tank.angle, 2, 430);
+    if (tank.cooldownTimer <= 0 && tank.bulletsActive < prof.maxBullets) {
+      const currentTrace = traceShot(state, tank, tank.angle, 2, prof.traceDist);
       if (currentTrace.hitEnemy && !currentTrace.selfRisk) {
         wantFire = true;
       } else {
-        // 살짝 빗겨 쏴도 맞는 도탄각이 있는지 탐색
         const directAngle = Math.atan2(target.y - tank.y, target.x - tank.x);
         const hasDirect = M.hasLineOfSight(state.maze, tank.x, tank.y, target.x, target.y, C.BULLET_RADIUS + 1);
-        if (hasDirect && Math.abs(P.normalizeAngle(directAngle - tank.angle)) < 0.16) {
+        if (hasDirect && Math.abs(P.normalizeAngle(directAngle - tank.angle)) < prof.aimTol) {
           wantFire = true;
         }
       }
     }
 
-    // 4. 이동 목표 결정 (자기장 안전 구역 우선 -> 적 추적)
+    // 4. 이동 목표 결정 (자기장 안전 구역 우선 -> 성격별 거리 유지/추격)
     const cx = C.ARENA_W * 0.5;
     const cy = C.ARENA_H * 0.5;
     const distCenter = Math.hypot(tank.x - cx, tank.y - cy);
     const needZone =
-      (state.zoneActive || state.zoneWarned) && distCenter > state.zoneRadius * 0.78;
+      (state.zoneActive || state.zoneWarned) && distCenter > state.zoneRadius * prof.zoneRatio;
 
     const myC = toCell(tank.x, state.maze.cols - 1);
     const myR = toCell(tank.y, state.maze.rows - 1);
@@ -258,13 +262,18 @@
 
     const hasDirectSight =
       !needZone &&
-      bestDist < 310 &&
+      bestDist < 330 &&
       M.hasLineOfSight(state.maze, tank.x, tank.y, target.x, target.y, C.TANK_RADIUS + 2);
 
     if (hasDirectSight) {
       aimX = target.x;
       aimY = target.y;
-      if (bestDist < 125) desiredMove = 0; // 교전 거리 유지
+      const passiveHold = prof.targetMode === 'weakest' && aliveEnemies >= 2 && target.hp >= C.TANK_MAX_HP;
+      if (prof.retreatDist > 0 && bestDist < prof.retreatDist) {
+        desiredMove = -0.85;
+      } else if (bestDist < prof.stopDist || (passiveHold && bestDist < prof.stopDist + 45)) {
+        desiredMove = passiveHold ? -0.45 : 0;
+      }
     } else {
       const path = findBfsPath(state.maze, myC, myR, goalC, goalR);
       if (path.length >= 2) {
@@ -286,14 +295,14 @@
 
     // 적에게 막혔거나 도탄각 조준 기회 탐색
     let targetAngle = Math.atan2(aimY - tank.y, aimX - tank.x);
-    if (!hasDirectSight && !needZone && bestDist < 360) {
-      const probes = [-0.55, 0.55, -0.95, 0.95];
+    if (!hasDirectSight && !needZone && bestDist < prof.traceDist - 40) {
+      const probes = prof.bankProbes;
       for (let i = 0; i < probes.length; i++) {
         const probeAng = P.normalizeAngle(targetAngle + probes[i]);
-        const tr = traceShot(state, tank, probeAng, 2, 390);
+        const tr = traceShot(state, tank, probeAng, 2, prof.traceDist - 30);
         if (tr.hitEnemy && !tr.selfRisk) {
           targetAngle = probeAng;
-          desiredMove = 0.35;
+          desiredMove = prof.retreatDist > 0 ? 0.1 : 0.35;
           break;
         }
       }

@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '1.0.3';
+  const APP_VERSION = '1.0.4';
 
   const STORAGE_KEYS = {
     BEST_STREAK: 'ricochet_tanks_best_score_v1',
@@ -109,6 +109,77 @@
     SPECTATE: 'spectate',
   };
 
+  // AI 관전 모드(4봇전) 전용 성격 프로필 + 기본 균형 프로필
+  const AI_PROFILES = {
+    balanced: {
+      tag: '',
+      stopDist: 125,
+      retreatDist: 0,
+      evadeDist: 145,
+      evadeTime: 0.55,
+      aimTol: 0.16,
+      traceDist: 430,
+      maxBullets: 4,
+      zoneRatio: 0.78,
+      targetMode: 'nearest',
+      bankProbes: [-0.55, 0.55, -0.95, 0.95],
+    },
+    aggressive: {
+      tag: '돌격',
+      stopDist: 68,
+      retreatDist: 0,
+      evadeDist: 108,
+      evadeTime: 0.42,
+      aimTol: 0.21,
+      traceDist: 410,
+      maxBullets: 5,
+      zoneRatio: 0.86,
+      targetMode: 'nearest',
+      bankProbes: [-0.45, 0.45],
+    },
+    sniper: {
+      tag: '저격',
+      stopDist: 195,
+      retreatDist: 115,
+      evadeDist: 155,
+      evadeTime: 0.58,
+      aimTol: 0.13,
+      traceDist: 540,
+      maxBullets: 4,
+      zoneRatio: 0.76,
+      targetMode: 'nearest',
+      bankProbes: [-0.35, 0.35, -0.68, 0.68, -1.05, 1.05],
+    },
+    defensive: {
+      tag: '수비',
+      stopDist: 180,
+      retreatDist: 125,
+      evadeDist: 185,
+      evadeTime: 0.74,
+      aimTol: 0.14,
+      traceDist: 430,
+      maxBullets: 3,
+      zoneRatio: 0.64,
+      targetMode: 'nearest',
+      bankProbes: [-0.55, 0.55, -0.95, 0.95],
+    },
+    opportunist: {
+      tag: '관망',
+      stopDist: 215,
+      retreatDist: 145,
+      evadeDist: 170,
+      evadeTime: 0.66,
+      aimTol: 0.15,
+      traceDist: 460,
+      maxBullets: 4,
+      zoneRatio: 0.72,
+      targetMode: 'weakest',
+      bankProbes: [-0.5, 0.5, -0.88, 0.88],
+    },
+  };
+
+  const SPECTATE_PERSONALITIES = ['aggressive', 'sniper', 'defensive', 'opportunist'];
+
   window.RicochetConst = {
     APP_VERSION,
     STORAGE_KEYS,
@@ -151,5 +222,7 @@
     NET_INPUT_INTERVAL,
     TANK_PRESETS,
     MODES,
+    AI_PROFILES,
+    SPECTATE_PERSONALITIES,
   };
 })();
