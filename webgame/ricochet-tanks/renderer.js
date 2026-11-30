@@ -359,7 +359,76 @@
     }
 
     drawFx(ctx);
+    drawSpawnBeacon(ctx, state, localHighlightSlots);
     ctx.restore();
+  }
+
+  function drawSpawnBeacon(ctx, state, localHighlightSlots) {
+    const duration = 2.4;
+    if (!localHighlightSlots || localHighlightSlots.length === 0) return;
+    if (state.roundElapsed < 0 || state.roundElapsed >= duration) return;
+
+    const t = state.roundElapsed;
+    const fade = t > duration - 0.45 ? Math.max(0, (duration - t) / 0.45) : 1;
+
+    for (let i = 0; i < state.tanks.length; i++) {
+      const tank = state.tanks[i];
+      if (!tank.alive || !localHighlightSlots.includes(tank.slot)) continue;
+      const preset = C.TANK_PRESETS[tank.slot] || C.TANK_PRESETS[0];
+
+      ctx.save();
+      ctx.translate(tank.x, tank.y);
+
+      // 2단 확산 레이더 핑 링
+      for (let w = 0; w < 2; w++) {
+        const phase = (t * 1.15 + w * 0.5) % 1;
+        const r = C.TANK_RADIUS + 8 + phase * 54;
+        ctx.strokeStyle = w === 0 ? '#fde047' : preset.trim;
+        ctx.globalAlpha = (1 - phase) * 0.85 * fade;
+        ctx.lineWidth = 3.2 - phase * 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 회전 타겟 브래킷
+      ctx.save();
+      ctx.rotate(t * 2.2);
+      ctx.strokeStyle = '#fde047';
+      ctx.globalAlpha = 0.9 * fade;
+      ctx.lineWidth = 2.4;
+      const br = C.TANK_RADIUS + 14 + Math.sin(t * 9) * 2.5;
+      for (let k = 0; k < 4; k++) {
+        const a0 = k * (Math.PI * 0.5) - 0.28;
+        const a1 = k * (Math.PI * 0.5) + 0.28;
+        ctx.beginPath();
+        ctx.arc(0, 0, br, a0, a1);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 상단(또는 최상단 스폰 시 하단) 바운싱 위치 안내 배지
+      const placeBelow = tank.y < 72;
+      const bob = Math.sin(t * 10) * 4;
+      const badgeY = placeBelow ? C.TANK_RADIUS + 26 + bob : -C.TANK_RADIUS - 44 + bob;
+      const text = placeBelow ? '▲ 내 탱크' : '▼ 내 탱크';
+
+      ctx.globalAlpha = fade;
+      ctx.font = '800 11.5px "Pretendard", "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      const bw = ctx.measureText(text).width + 14;
+      const bh = 20;
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.9)';
+      roundRectPath(ctx, -bw * 0.5, badgeY - bh * 0.5, bw, bh, 999);
+      ctx.fill();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText(text, 0, badgeY + 4);
+      ctx.restore();
+    }
   }
 
   window.RicochetRenderer = {
