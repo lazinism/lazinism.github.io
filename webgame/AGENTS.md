@@ -36,8 +36,9 @@ webgame/
 3. **버전 배지 & 캐시 버스팅**:
    - 시작 화면과 종료 화면 우측 하단에 작은 버전 배지(`vX.Y.Z`) 표시 (`APP_VERSION` 상수로 동기화).
    - `index.html`에서 로드하는 CSS/JS에 `?v=X.Y.Z` 쿼리 파라미터를 붙여 브라우저 캐시 방지.
-4. **자동 일시정지**:
-   - `window.blur`, `document.visibilitychange`(`document.hidden`), `window.pagehide` 시 입력 상태 초기화 후 즉시 일시정지.
+4. **자동 일시정지 (싱글/멀티 구분)**:
+   - **싱글/로컬 모드**: `window.blur`, `document.visibilitychange`(`document.hidden`), `window.pagehide` 시 입력 상태 초기화 후 즉시 일시정지.
+   - **온라인 멀티플레이 모드**: 창 이탈이나 일시정지 버튼(`⏸`/`P`/`Esc`)이 게임 진행(방장 물리·AI·턴 타이머)을 멈추지 않으며, 본인 화면에 메뉴(계속하기/나가기 등)만 오버레이로 표시.
    - Windows 브라우저 단독 `Alt` 입력(`keydown`/`keyup`)에는 플레이 중 `e.preventDefault()`를 걸어 메뉴바 포커스 이탈 오작동 방지.
 5. **로컬 최고 기록**: `localStorage`에 고유 키(예: `<game_slug>_best_score_v1`)로 저장.
 6. **허브 등록**: 새 게임이 플레이 가능해지거나 버전이 올라가면 `webgame/index.html`의 `GAMES` 배열에 항목/버전을 반영(`bestScoreKey` 연결 시 허브 카드에도 최고 기록 표시).
