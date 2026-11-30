@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>증강 윷놀이 (AUGMENT YUT) — 무설치 전략 윷놀이</title>
+  <link rel="stylesheet" href="style.css?v=1.0.1" />
+</head>
+<body>
+  <div id="app">
+    <div id="game-shell">
+
+      <!-- Start Overlay -->
+      <section id="overlay-start" class="overlay">
+        <a class="hub-back-link" href="../">← 게임 목록</a>
+        <div class="modal-card start-card">
+          <div class="eyebrow">AUGMENTED TRADITIONAL YUT</div>
+          <h1 class="game-title">증강 <span>윷놀이</span></h1>
+          <p class="subtitle">
+            전통 윷놀이의 짜릿한 한 수 위에 <strong>30종 사기 증강</strong>이 폭발한다!<br />
+            도·개·걸·윷·모·빽도 · 지름길 · 3단 합체 필살기 · 4인 P2P 온라인 대전
+          </p>
+
+          <div class="start-top-bar">
+            <label class="nick-box">
+              <span>닉네임</span>
+              <input id="input-nickname" type="text" maxlength="12" placeholder="닉네임 입력" value="플레이어" />
+            </label>
+            <div class="stats-pill">
+              <span>🏆 최고 <strong id="start-best-score">0</strong></span>
+              <span class="sep">·</span>
+              <span id="start-win-record">첫 출격 대기</span>
+            </div>
+          </div>
+
+          <div class="mode-tabs" role="tablist">
+            <button class="mode-tab active" data-mode-tab="single" type="button">🤖 싱글 (vs AI)</button>
+            <button class="mode-tab" data-mode-tab="local" type="button">👥 로컬 패스</button>
+            <button class="mode-tab" data-mode-tab="online" type="button">🌐 온라인 대전</button>
+          </div>
+
+          <!-- Single Mode Panel -->
+          <div id="panel-single" class="mode-panel">
+            <div class="opt-grid">
+              <label class="opt-item">
+                <span>인원 수</span>
+                <select id="single-player-count">
+                  <option value="2">2인 (1 vs 1)</option>
+                  <option value="3">3인 (1 vs 2)</option>
+                  <option value="4" selected>4인 (1 vs 3)</option>
+                </select>
+              </label>
+              <label class="opt-item">
+                <span>증강 규칙</span>
+                <select id="single-chaos-mode">
+                  <option value="standard" selected>표준 증강전</option>
+                  <option value="chaos">대혼돈 (프리즘 UP)</option>
+                </select>
+              </label>
+              <label class="opt-item">
+                <span>낙 (아웃)</span>
+                <select id="single-nak-mode">
+                  <option value="on" selected>활성화 (5%)</option>
+                  <option value="off">끄기 (무낙)</option>
+                </select>
+              </label>
+            </div>
+            <button id="btn-start-single" class="primary-btn full-btn" type="button">🚀 싱글 플레이 시작</button>
+          </div>
+
+          <!-- Local Pass & Play Panel -->
+          <div id="panel-local" class="mode-panel hidden">
+            <div class="opt-grid">
+              <label class="opt-item">
+                <span>참여 인원</span>
+                <select id="local-player-count">
+                  <option value="2" selected>2인</option>
+                  <option value="3">3인</option>
+                  <option value="4">4인</option>
+                </select>
+              </label>
+              <label id="local-team-wrap" class="opt-item hidden">
+                <span>대전 방식</span>
+                <select id="local-team-mode">
+                  <option value="ffa" selected>개인전 (각 4말)</option>
+                  <option value="team">2:2 팀전 (팀 6말)</option>
+                </select>
+              </label>
+              <label class="opt-item">
+                <span>증강 규칙</span>
+                <select id="local-chaos-mode">
+                  <option value="standard" selected>표준 증강전</option>
+                  <option value="chaos">대혼돈 (프리즘 UP)</option>
+                </select>
+              </label>
+              <label class="opt-item">
+                <span>낙 (아웃)</span>
+                <select id="local-nak-mode">
+                  <option value="on" selected>활성화 (5%)</option>
+                  <option value="off">끄기 (무낙)</option>
+                </select>
+              </label>
+            </div>
+            <button id="btn-start-local" class="primary-btn full-btn" type="button">👥 패스앤플레이 시작</button>
+          </div>
+
+          <!-- Online P2P Panel -->
+          <div id="panel-online" class="mode-panel hidden">
+            <div class="online-actions">
+              <button id="btn-create-room" class="primary-btn" type="button">🏠 새 방 만들기 (최대 4인)</button>
+              <div class="join-row">
+                <input id="input-room-code" type="text" maxlength="6" placeholder="방 코드 입력 (예: A7K3P)" />
+                <button id="btn-join-room" class="secondary-btn" type="button">참가하기</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="quick-tips">
+            <span>🎯 잡기·윷·모 시 한 번 더!</span>
+            <span>⚡ 모서리(5·10)·중앙(방) 지름길</span>
+            <span>✨ 라운드마다 실버·골드·프리즘 3택1</span>
+          </div>
+        </div>
+        <div class="version-tag" aria-label="게임 버전">v1.0.1</div>
+      </section>
+
+      <!-- Online Lobby Overlay -->
+      <section id="overlay-lobby" class="overlay hidden">
+        <div class="modal-card lobby-card">
+          <div class="lobby-head">
+            <div>
+              <div class="eyebrow">ONLINE P2P ROOM</div>
+              <h2>대기실</h2>
+            </div>
+            <div class="room-code-box">
+              <span class="rc-label">방 코드</span>
+              <strong id="lobby-room-code">-----</strong>
+              <button id="btn-copy-code" class="mini-btn" type="button">📋 복사</button>
+              <button id="btn-copy-invite" class="mini-btn accent" type="button">🔗 초대 링크</button>
+            </div>
+          </div>
+
+          <div id="lobby-slots" class="lobby-slots"></div>
+
+          <div id="lobby-host-options" class="opt-grid">
+            <label class="opt-item">
+              <span>대전 방식</span>
+              <select id="lobby-team-mode">
+                <option value="ffa">개인전 (각 4말)</option>
+                <option value="team">2:2 팀전 (4인 · 팀 6말)</option>
+              </select>
+            </label>
+            <label class="opt-item">
+              <span>증강 규칙</span>
+              <select id="lobby-chaos-mode">
+                <option value="standard">표준 증강전</option>
+                <option value="chaos">대혼돈 (프리즘 UP)</option>
+              </select>
+            </label>
+            <label class="opt-item">
+              <span>낙 (아웃)</span>
+              <select id="lobby-nak-mode">
+                <option value="on">활성화 (5%)</option>
+                <option value="off">끄기 (무낙)</option>
+              </select>
+            </label>
+          </div>
+
+          <p id="lobby-status-hint" class="lobby-hint"></p>
+          <p id="lobby-wait-note" class="lobby-wait hidden">⏳ 방장이 게임을 시작할 때까지 기다려 주세요.</p>
+
+          <div class="lobby-footer-btns">
+            <button id="btn-lobby-start" class="primary-btn" type="button">🚀 게임 시작</button>
+            <button id="btn-lobby-leave" class="secondary-btn" type="button">방 나가기</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main In-Game Screen -->
+      <div id="game-screen" class="hidden">
+        <header id="top-hud">
+          <div class="hud-left">
+            <span id="hud-round" class="pill pill-round">R1</span>
+            <span id="hud-turn-banner" class="turn-banner">준비 중</span>
+            <span id="hud-net-badge" class="pill pill-net hidden">🌐</span>
+          </div>
+          <div class="hud-controls">
+            <button id="btn-log-toggle" class="icon-btn mobile-only" type="button" title="플레이어 & 로그">👥</button>
+            <button id="btn-augments" class="icon-btn" type="button" title="보유 증강 보기">✨</button>
+            <button id="btn-rules" class="icon-btn" type="button" title="규칙 안내">❓</button>
+            <button id="btn-mute" class="icon-btn" type="button" title="사운드 켜기/끄기">🔊</button>
+            <button id="btn-pause" class="icon-btn" type="button" title="메뉴 / 일시정지 (P)">⏸</button>
+          </div>
+        </header>
+
+        <div id="mobile-mini-players" class="mobile-mini-players mobile-only" aria-label="참가자 요약"></div>
+
+        <main id="play-area">
+          <div id="board-wrap">
+            <canvas id="board-canvas" aria-label="증강 윷놀이 게임판"></canvas>
+            <div id="prompt-bar" class="prompt-bar hidden">
+              <div id="prompt-title" class="prompt-title"></div>
+              <div id="prompt-desc" class="prompt-desc"></div>
+              <div id="prompt-actions" class="prompt-actions"></div>
+            </div>
+          </div>
+
+          <aside id="sidebar-panel" class="sidebar-panel">
+            <div class="sidebar-mobile-head mobile-only">
+              <strong>참가자 &amp; 진행 로그</strong>
+              <button id="btn-sidebar-close" class="icon-btn" type="button">✕</button>
+            </div>
+            <div id="players-strip" class="players-strip"></div>
+            <div class="log-panel">
+              <div class="log-header">📜 대국 기록</div>
+              <ul id="log-list" class="log-list"></ul>
+            </div>
+          </aside>
+        </main>
+
+        <footer id="bottom-dock">
+          <div class="dock-top-row">
+            <div id="hand-pills" class="hand-pills" aria-label="보유 윷 패"></div>
+            <div id="piece-btns" class="piece-btns" aria-label="내 말 선택"></div>
+          </div>
+          <div class="dock-bottom-row">
+            <div id="active-skills" class="active-skills"></div>
+            <button id="btn-throw" class="primary-btn throw-cta" type="button">🎲 윷 던지기 <kbd>Space</kbd></button>
+          </div>
+        </footer>
+      </div>
+
+      <!-- Augment Choice Modal -->
+      <section id="modal-augment" class="modal-backdrop hidden">
+        <div class="modal-card aug-modal-card">
+          <div class="aug-modal-head">
+            <div>
+              <div class="eyebrow">AUGMENT DRAFT</div>
+              <h2 id="aug-modal-title">증강 선택</h2>
+              <p id="aug-modal-sub" class="subtitle"></p>
+            </div>
+            <button id="btn-aug-reroll" class="secondary-btn reroll-btn" type="button">🎲 리롤</button>
+          </div>
+          <div id="aug-wait-msg" class="aug-wait-msg hidden"></div>
+          <div id="aug-cards-grid" class="aug-cards-grid"></div>
+        </div>
+      </section>
+
+      <!-- Owned Augments Inspector Modal -->
+      <section id="modal-augments-view" class="modal-backdrop hidden">
+        <div class="modal-card aug-view-card">
+          <div class="aug-modal-head">
+            <h2>✨ 플레이어별 보유 증강</h2>
+            <button id="btn-aug-view-close" class="icon-btn" type="button">✕</button>
+          </div>
+          <div id="aug-view-body" class="aug-view-body"></div>
+        </div>
+      </section>
+
+      <!-- Rules Modal -->
+      <section id="modal-rules" class="modal-backdrop hidden">
+        <div class="modal-card compact">
+          <div class="aug-modal-head">
+            <h2>📖 증강 윷놀이 안내</h2>
+            <button id="btn-rules-close" class="icon-btn" type="button">✕</button>
+          </div>
+          <div class="rules-list">
+            <p>• <strong>기본 이동</strong>: 도(+1), 개(+2), 걸(+3), 윷(+4, 한 번 더), 모(+5, 한 번 더), 빽도(-1).</p>
+            <p>• <strong>참먹이 완주</strong>: 출발점(0)에 멈추면 대기 상태이며, 한 칸 이상 더 전진하면 완주(🏁)합니다. 1번 칸에서 빽도가 나오면 참먹이로 들어갑니다!</p>
+            <p>• <strong>지름길</strong>: 우상(5)·좌상(10)·중앙(방)에 멈추면 다음 이동 시 지름길 분기를 선택할 수 있습니다.</p>
+            <p>• <strong>업기 &amp; 잡기</strong>: 내 말끼리 같은 칸에 서면 함께 움직이며, 상대 말을 잡으면 집으로 보내고 <strong>한 번 더!</strong> 던집니다.</p>
+            <p>• <strong>증강 시스템</strong>: R1, R3, R6, R9... 마다 실버·골드·프리즘 증강 중 1개를 선택하며, 리롤로 다시 뽑을 수 있습니다.</p>
+            <p>• <strong>단축키</strong>: <code>Space</code> 윷 던지기 / 이동 확정 · <code>1~4</code> 말 선택 · <code>Enter</code> 이동 · <code>P / Esc</code> 메뉴</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause / Menu Overlay -->
+      <section id="overlay-pause" class="overlay hidden">
+        <div class="modal-card compact">
+          <h2 id="pause-title">일시정지</h2>
+          <p id="pause-subtitle" class="subtitle">잠시 숨을 고르고 판으로 복귀하세요.</p>
+          <div class="btn-stack">
+            <button id="btn-resume" class="primary-btn" type="button">계속하기</button>
+            <button id="btn-restart-pause" class="secondary-btn" type="button">처음부터 다시</button>
+            <button id="btn-exit-match" class="secondary-btn danger-outline" type="button">타이틀로 나가기</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="overlay-gameover" class="overlay hidden">
+        <a class="hub-back-link" href="../">← 게임 목록</a>
+        <div class="modal-card gameover-card">
+          <div class="eyebrow">MATCH RESULT</div>
+          <h2 id="gameover-winner-title">🏆 우승!</h2>
+          <p id="gameover-subtitle" class="subtitle"></p>
+          <div id="new-record-tag" class="new-record hidden">🏆 NEW BEST SCORE!</div>
+          <div id="gameover-rankings" class="rankings-list"></div>
+          <div class="btn-stack">
+            <button id="btn-play-again" class="primary-btn" type="button">다시 플레이</button>
+            <button id="btn-gameover-home" class="secondary-btn" type="button">타이틀로</button>
+          </div>
+        </div>
+        <div class="version-tag" aria-label="게임 버전">v1.0.1</div>
+      </section>
+
+      <!-- Toast Notification -->
+      <div id="toast-banner" class="toast-banner hidden"></div>
+    </div>
+  </div>
+
+  <script>
+    if (location.protocol === 'file:') {
+      document.querySelectorAll('a[href="../"]').forEach((a) => (a.href = '../index.html'));
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <script src="constants.js?v=1.0.1"></script>
+  <script src="board.js?v=1.0.1"></script>
+  <script src="augments.js?v=1.0.1"></script>
+  <script src="audio.js?v=1.0.1"></script>
+  <script src="net.js?v=1.0.1"></script>
+  <script src="ai.js?v=1.0.1"></script>
+  <script src="renderer.js?v=1.0.1"></script>
+  <script src="ui.js?v=1.0.1"></script>
+  <script src="game.js?v=1.0.1"></script>
+</body>
+</html>
