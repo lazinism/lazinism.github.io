@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>RICOCHET TANKS — 미로 도탄 탱크 배틀</title>
+  <link rel="stylesheet" href="style.css?v=1.0.0" />
+  <link rel="stylesheet" href="overlays.css?v=1.0.0" />
+</head>
+<body>
+  <div id="app">
+    <div id="game-shell">
+
+      <!-- Top HUD -->
+      <header id="hud" class="hidden" aria-live="polite">
+        <div class="hud-left">
+          <span id="hud-round" class="hud-pill round-pill">R1 · 5승 선취</span>
+          <span id="hud-timer" class="hud-pill timer-pill">00:00</span>
+        </div>
+        <div id="hud-scores" class="hud-scores"></div>
+        <div class="hud-actions">
+          <button id="btn-touch-toggle" class="icon-btn" type="button" title="터치 패드 표시 전환" aria-label="터치 패드 전환">🎮</button>
+          <button id="btn-mute" class="icon-btn" type="button" title="사운드 켜기/끄기" aria-label="사운드 토글">🔊</button>
+          <button id="btn-pause" class="icon-btn" type="button" title="일시정지 (P / Esc)" aria-label="일시정지">⏸</button>
+        </div>
+      </header>
+
+      <!-- Main Arena -->
+      <main id="arena-wrap">
+        <canvas id="game-canvas" aria-label="Ricochet Tanks 미로 전장"></canvas>
+        <div id="kill-feed" class="kill-feed" aria-live="polite"></div>
+        <div id="round-banner" class="round-banner hidden" aria-live="assertive"></div>
+      </main>
+
+      <!-- Mobile Touch Controls -->
+      <div id="touch-controls" class="touch-controls hidden" aria-hidden="true">
+        <div id="touch-stick-zone" class="touch-stick-zone">
+          <div id="touch-stick-base" class="touch-stick-base">
+            <span class="stick-dir dir-n">▲</span>
+            <span class="stick-dir dir-s">▼</span>
+            <span class="stick-dir dir-w">◀</span>
+            <span class="stick-dir dir-e">▶</span>
+            <div id="touch-stick-knob" class="touch-stick-knob"></div>
+          </div>
+        </div>
+        <div class="touch-fire-wrap">
+          <button id="btn-touch-fire" class="touch-fire-btn" type="button" aria-label="발사">
+            <span class="fire-icon">💥</span>
+            <span class="fire-text">발사</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Start / Mode Selection Overlay -->
+      <section id="overlay-start" class="overlay">
+        <a class="hub-back-link" href="../">← 게임 목록</a>
+        <div class="modal-card lobby-card">
+          <div class="badge">4-PLAYER MAZE ARENA</div>
+          <h1 class="game-title">RICOCHET <span>TANKS</span></h1>
+          <p class="subtitle">
+            매 라운드 바뀌는 미로 속 <strong>벽 도탄 &amp; 발사 경직</strong> 심리전!<br />
+            1회 이상 튕긴 내 탄환엔 <strong>본인도 피격</strong>될 수 있으니 조심하세요.
+          </p>
+
+          <div class="stats-strip">
+            <div class="stat-chip">
+              <span>최고 연승</span>
+              <strong id="stat-best-streak">0연승</strong>
+            </div>
+            <div class="stat-chip">
+              <span>현재 연승</span>
+              <strong id="stat-cur-streak">0연승</strong>
+            </div>
+            <div class="stat-chip">
+              <span>총 우승</span>
+              <strong id="stat-total-wins">0승</strong>
+            </div>
+          </div>
+
+          <div class="setup-row">
+            <label class="field-box">
+              <span>닉네임</span>
+              <input id="input-nickname" type="text" maxlength="12" placeholder="플레이어" autocomplete="off" />
+            </label>
+            <label class="field-box compact-field">
+              <span>목표 승수</span>
+              <select id="select-target-wins">
+                <option value="3">3승 선취</option>
+                <option value="5" selected>5승 선취</option>
+                <option value="7">7승 선취</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="mode-tabs" role="tablist" aria-label="게임 모드 선택">
+            <button class="mode-tab active" type="button" data-mode="solo" role="tab" aria-selected="true">싱글 (1P vs AI)</button>
+            <button class="mode-tab" type="button" data-mode="online" role="tab" aria-selected="false">온라인 방 대전</button>
+            <button class="mode-tab" type="button" data-mode="spectate" role="tab" aria-selected="false">AI 관전 (4봇)</button>
+          </div>
+
+          <!-- Mode Panel: Solo -->
+          <div id="panel-solo" class="mode-panel">
+            <div class="tips-box">
+              <div class="tip-row"><strong>이동·회전</strong><span>PC: W/S·↑/↓ 전후진, A/D·←/→ 회전 · 모바일: 좌측 스틱</span></div>
+              <div class="tip-row"><strong>포격 &amp; 경직</strong><span>Space(또는 발사 버튼) 사격 시 약 0.3초 반동 경직!</span></div>
+              <div class="tip-row"><strong>서든데스</strong><span>42초 경과 시 외곽부터 자기장이 좁혀옵니다.</span></div>
+            </div>
+            <button id="btn-start-solo" class="primary-btn" type="button">싱글 매치 시작 (4인전)</button>
+          </div>
+
+          <!-- Mode Panel: Online P2P -->
+          <div id="panel-online" class="mode-panel hidden">
+            <div id="online-entry" class="online-entry">
+              <button id="btn-create-room" class="primary-btn" type="button">새 방 만들기 (방 코드 생성)</button>
+              <div class="join-row">
+                <input id="input-room-code" type="text" maxlength="6" placeholder="방 코드 입력 (예: AB3KM)" autocomplete="off" />
+                <button id="btn-join-room" class="secondary-btn" type="button">방 참가</button>
+              </div>
+              <p id="online-status-msg" class="status-msg"></p>
+            </div>
+
+            <div id="online-room" class="online-room hidden">
+              <div class="room-header">
+                <div>
+                  <span class="room-label">방 코드</span>
+                  <strong id="room-code-display" class="room-code">-----</strong>
+                </div>
+                <div class="room-copy-btns">
+                  <button id="btn-copy-code" class="mini-btn" type="button">코드 복사</button>
+                  <button id="btn-copy-link" class="mini-btn" type="button">초대 링크</button>
+                </div>
+              </div>
+
+              <ul id="room-slots-list" class="room-slots-list"></ul>
+
+              <div id="host-controls" class="host-controls hidden">
+                <label class="checkbox-row">
+                  <input id="chk-fill-bots" type="checkbox" checked />
+                  <span>빈자리 AI 봇으로 채우기</span>
+                </label>
+                <button id="btn-start-online" class="primary-btn" type="button">온라인 매치 시작</button>
+              </div>
+
+              <p id="guest-wait-msg" class="status-msg hidden">방장이 경기를 시작하기를 기다리는 중...</p>
+              <button id="btn-leave-room" class="secondary-btn sm-btn" type="button">방 나가기</button>
+            </div>
+          </div>
+
+          <!-- Mode Panel: AI Spectate -->
+          <div id="panel-spectate" class="mode-panel hidden">
+            <div class="tips-box">
+              <div class="tip-row"><strong>관전 모드</strong><span>4대의 AI 탱크가 랜덤 미로에서 도탄·회피 대결을 펼칩니다.</span></div>
+              <div class="tip-row"><strong>전적 미반영</strong><span>관전 결과는 플레이어 연승 기록에 영향을 주지 않습니다.</span></div>
+            </div>
+            <label class="inline-field">
+              <span>관전 배속</span>
+              <select id="select-spectate-speed">
+                <option value="1" selected>1.0x (기본)</option>
+                <option value="1.5">1.5x (빠르게)</option>
+                <option value="2">2.0x (초고속)</option>
+              </select>
+            </label>
+            <button id="btn-start-spectate" class="primary-btn" type="button">AI 4인 배틀 관전 시작</button>
+          </div>
+        </div>
+        <div id="version-tag" class="version-tag" aria-label="게임 버전">v1.0.0</div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="overlay-pause" class="overlay hidden">
+        <div class="modal-card compact-card">
+          <h2 id="pause-title">일시정지</h2>
+          <p id="pause-desc" class="subtitle">전열을 가다듬고 전장으로 복귀하세요.</p>
+          <div class="btn-stack">
+            <button id="btn-resume" class="primary-btn" type="button">계속하기</button>
+            <button id="btn-restart-match" class="secondary-btn" type="button">새 매치 시작</button>
+            <button id="btn-quit-title" class="secondary-btn danger-outline" type="button">타이틀로 나가기</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="overlay-gameover" class="overlay hidden">
+        <a class="hub-back-link" href="../">← 게임 목록</a>
+        <div class="modal-card gameover-card">
+          <div class="badge">MATCH COMPLETE</div>
+          <h2 id="gameover-title">🏆 최종 우승!</h2>
+          <p id="gameover-subtitle" class="subtitle"></p>
+          <div id="gameover-standings" class="standings-list"></div>
+          <div id="new-record-tag" class="new-record hidden">🏆 최고 연승 기록 경신!</div>
+          <div class="btn-stack">
+            <button id="btn-play-again" class="primary-btn" type="button">다시 대결하기</button>
+            <button id="btn-gameover-home" class="secondary-btn" type="button">타이틀로</button>
+          </div>
+        </div>
+        <div class="version-tag" aria-label="게임 버전">v1.0.0</div>
+      </section>
+
+    </div>
+  </div>
+
+  <script>
+    if (location.protocol === 'file:') {
+      document.querySelectorAll('a[href="../"]').forEach((a) => (a.href = '../index.html'));
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <script src="constants.js?v=1.0.0"></script>
+  <script src="audio.js?v=1.0.0"></script>
+  <script src="maze.js?v=1.0.0"></script>
+  <script src="physics.js?v=1.0.0"></script>
+  <script src="ai.js?v=1.0.0"></script>
+  <script src="net.js?v=1.0.0"></script>
+  <script src="fx.js?v=1.0.0"></script>
+  <script src="renderer.js?v=1.0.0"></script>
+  <script src="input.js?v=1.0.0"></script>
+  <script src="ui.js?v=1.0.0"></script>
+  <script src="net_sync.js?v=1.0.0"></script>
+  <script src="game.js?v=1.0.0"></script>
+</body>
+</html>
