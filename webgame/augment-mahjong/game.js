@@ -888,6 +888,7 @@
       wasCalled: false,
     };
     p.discards.push(discardEntry);
+    state.lastDiscard = { seat: seatIdx, tile: discardEntry, isChankan: false };
 
     if (!declaredRiichiNow) Audio.playDiscard();
 
@@ -1573,6 +1574,7 @@
       doraIndicators: state.doraIndicators,
       phase: state.phase,
       currentTurn: state.currentTurn,
+      lastDiscardTileId: state.lastDiscard && state.lastDiscard.tile ? state.lastDiscard.tile.id : null,
       players: projectedPlayers,
       myWaits,
       myFuriten,

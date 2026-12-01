@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>증강 마작 (AUGMENT MAHJONG) — 4인 리치마작 × 36종 증강</title>
-  <link rel="stylesheet" href="style.css?v=1.0.0" />
+  <link rel="stylesheet" href="style.css?v=1.0.1" />
 </head>
 <body>
   <div id="app">
@@ -77,7 +77,7 @@
             <span>📱 1탭 선택 → 2탭 버리기 (호버 미리보기)</span>
           </div>
         </div>
-        <div class="version-tag" aria-label="게임 버전">v1.0.0</div>
+        <div class="version-tag" aria-label="게임 버전">v1.0.1</div>
       </section>
 
       <!-- Online Lobby Overlay -->
@@ -144,37 +144,47 @@
         </header>
 
         <main id="mahjong-table">
+          <!-- Top-Left Floating Dora Indicator Panel (Mahjong Soul Style) -->
+          <div id="dora-panel" class="dora-panel">
+            <div id="center-dora-row" class="dora-tiles"></div>
+            <div class="dora-counters">
+              <span id="center-riichi-pot">리치봉 ×0</span>
+              <span class="dot">·</span>
+              <span id="center-honba">0본장</span>
+            </div>
+          </div>
+
           <!-- Top Opponent (Across) -->
           <section id="seat-top" class="opp-seat opp-top"></section>
 
-          <!-- Middle Row: Left Seat + Center Compass + Right Seat -->
+          <!-- Middle Play Area: Left Seat + Central 4-River Arena + Right Seat -->
           <div id="table-middle">
             <section id="seat-left" class="opp-seat opp-side opp-left"></section>
 
-            <section id="table-center">
-              <div class="center-header">
-                <div id="center-round-title" class="center-round">동 1국</div>
-                <div class="center-counters">
-                  <span id="center-honba">0본장</span>
-                  <span class="dot">·</span>
-                  <span id="center-riichi-pot">공탁 0</span>
-                  <span class="dot">·</span>
-                  <span id="center-wall-count">남은 패 70</span>
+            <section id="table-arena">
+              <!-- Top Opponent's River (centered above hub) -->
+              <div id="river-top" class="arena-river river-top" aria-label="대면 버림패"></div>
+
+              <!-- Left Opponent's River (flush left of hub) -->
+              <div id="river-left" class="arena-river river-left" aria-label="상가 버림패"></div>
+
+              <!-- Central Square Compass & Score Hub -->
+              <div id="center-hub" class="center-hub">
+                <div class="hub-edge hub-top" id="hub-top"></div>
+                <div class="hub-edge hub-left" id="hub-left"></div>
+                <div class="hub-core">
+                  <div id="center-round-title" class="center-round">동 1국</div>
+                  <div id="center-wall-count" class="center-wall">×70</div>
                 </div>
+                <div class="hub-edge hub-right" id="hub-right"></div>
+                <div class="hub-edge hub-bot" id="hub-bot"></div>
               </div>
 
-              <div class="dora-strip">
-                <span class="dora-label">도라 표시</span>
-                <div id="center-dora-row" class="dora-tiles"></div>
-              </div>
+              <!-- Right Opponent's River (flush right of hub) -->
+              <div id="river-right" class="arena-river river-right" aria-label="하가 버림패"></div>
 
-              <div id="center-compass" class="compass-box">
-                <div class="compass-cell c-top" id="comp-top"></div>
-                <div class="compass-cell c-left" id="comp-left"></div>
-                <div class="compass-hub" id="comp-hub">東</div>
-                <div class="compass-cell c-right" id="comp-right"></div>
-                <div class="compass-cell c-bot" id="comp-bot"></div>
-              </div>
+              <!-- My Discard River (centered directly below hub, 6 per row left-to-right!) -->
+              <div id="river-bot" class="arena-river river-bot" aria-label="내 버림패"></div>
 
               <div id="call-banner" class="call-banner hidden"></div>
             </section>
@@ -184,15 +194,11 @@
 
           <!-- Self Area (Bottom) -->
           <section id="seat-self" class="self-area">
-            <div id="self-river-wrap" class="self-river-wrap">
-              <div id="self-meta-bar" class="self-meta-bar"></div>
-              <div id="self-river" class="river-grid river-self"></div>
-            </div>
-
             <div id="wait-hint-bar" class="wait-hint-bar hidden"></div>
-
             <div id="action-picker" class="action-picker hidden"></div>
             <div id="action-bar" class="action-bar hidden"></div>
+
+            <div id="self-meta-bar" class="self-meta-bar"></div>
 
             <div class="self-rack-row">
               <div id="self-hand" class="self-hand" aria-label="내 손패"></div>
@@ -321,7 +327,7 @@
             <button id="btn-gameover-home" class="secondary-btn" type="button">타이틀로</button>
           </div>
         </div>
-        <div class="version-tag" aria-label="게임 버전">v1.0.0</div>
+        <div class="version-tag" aria-label="게임 버전">v1.0.1</div>
       </section>
 
       <!-- Toast Notification -->
@@ -335,15 +341,15 @@
     }
   </script>
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-  <script src="constants.js?v=1.0.0"></script>
-  <script src="tiles.js?v=1.0.0"></script>
-  <script src="augments.js?v=1.0.0"></script>
-  <script src="hand.js?v=1.0.0"></script>
-  <script src="yaku.js?v=1.0.0"></script>
-  <script src="ai.js?v=1.0.0"></script>
-  <script src="net.js?v=1.0.0"></script>
-  <script src="audio.js?v=1.0.0"></script>
-  <script src="ui.js?v=1.0.0"></script>
-  <script src="game.js?v=1.0.0"></script>
+  <script src="constants.js?v=1.0.1"></script>
+  <script src="tiles.js?v=1.0.1"></script>
+  <script src="augments.js?v=1.0.1"></script>
+  <script src="hand.js?v=1.0.1"></script>
+  <script src="yaku.js?v=1.0.1"></script>
+  <script src="ai.js?v=1.0.1"></script>
+  <script src="net.js?v=1.0.1"></script>
+  <script src="audio.js?v=1.0.1"></script>
+  <script src="ui.js?v=1.0.1"></script>
+  <script src="game.js?v=1.0.1"></script>
 </body>
 </html>

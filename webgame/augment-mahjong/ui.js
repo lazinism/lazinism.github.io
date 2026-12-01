@@ -63,6 +63,7 @@
     if (opts.selected) classes.push('selected');
     if (opts.justDrew) classes.push('just-drew');
     if (opts.riichiSide) classes.push('riichi-side');
+    if (opts.latestDiscard) classes.push('latest-discard');
     if (opts.dimmed) classes.push('dimmed');
     if (opts.isDora) classes.push('dora-glow');
     if (tile.red) classes.push('aka-tile');
@@ -72,39 +73,11 @@
     el.className = classes.join(' ');
     el.title = T.tileLabel(tile);
 
-    const k = tile.kind;
-    if (k === T.WILD_KIND) {
-      el.innerHTML = `<span class="tile-num">★</span><span class="tile-sub">조커</span>`;
-      return el;
-    }
+    const badgeHtml = (opts.halfJokerActive && tile.kind === T.HAKU_KIND)
+      ? '<span class="joker-badge">변신</span>'
+      : '';
 
-    if (T.isNumberKind(k)) {
-      const sIdx = T.getSuitIndex(k);
-      const num = T.getNumber(k);
-      const suitCls = ['suit-m', 'suit-p', 'suit-s'][sIdx];
-      const suitChar = ['萬', '筒', '索'][sIdx];
-      el.innerHTML = `
-        ${tile.red ? '<span class="aka-dot">♦</span>' : ''}
-        <span class="tile-num ${suitCls}">${num}</span>
-        <span class="tile-sub ${suitCls}">${suitChar}</span>
-      `;
-    } else if (T.isWindKind(k)) {
-      const wIdx = k - 27;
-      el.innerHTML = `
-        <span class="tile-num suit-wind">${T.WIND_HAN[wIdx]}</span>
-        <span class="tile-sub suit-wind">${T.WIND_KO[wIdx]}</span>
-      `;
-    } else if (k === T.HAKU_KIND) {
-      el.innerHTML = `
-        ${opts.halfJokerActive ? '<span class="joker-badge">변신</span>' : ''}
-        <div class="tile-haku-box">백</div>
-      `;
-    } else if (k === T.HATSU_KIND) {
-      el.innerHTML = `<span class="tile-num suit-hatsu">發</span><span class="tile-sub suit-hatsu">발</span>`;
-    } else if (k === T.CHUN_KIND) {
-      el.innerHTML = `<span class="tile-num suit-chun">中</span><span class="tile-sub suit-chun">중</span>`;
-    }
-
+    el.innerHTML = badgeHtml + T.renderTileSvg(tile.kind, Boolean(tile.red));
     return el;
   }
 
@@ -209,19 +182,40 @@
       player.melds.forEach((m) => meldsRow.appendChild(renderMeldGroup(m, 'xs', doraSet)));
       container.appendChild(meldsRow);
     }
+  }
 
-    // River (discards)
-    const river = document.createElement('div');
-    river.className = 'river-grid';
-    player.discards.forEach((d) => {
-      if (d.wasCalled) return;
-      river.appendChild(createTileEl(d, {
-        size: 'xs',
+  function renderSingleRiver(containerId, player, doraSet, orientation, lastDiscardId) {
+    const el = $(containerId);
+    if (!el) return;
+    el.innerHTML = '';
+
+    const visibleDiscards = (player.discards || []).filter((d) => !d.wasCalled);
+    visibleDiscards.forEach((d) => {
+      const tileEl = createTileEl(d, {
+        size: 'rv',
         riichiSide: Boolean(d.isRiichiTile),
+        latestDiscard: Boolean(lastDiscardId && d.id === lastDiscardId),
         isDora: doraSet.has(d.kind),
-      }));
+      });
+
+      if (orientation === 'left' || orientation === 'right') {
+        const slot = document.createElement('div');
+        slot.className = `rv-side-slot rv-${orientation}${d.isRiichiTile ? ' is-riichi-slot' : ''}`;
+        slot.appendChild(tileEl);
+        el.appendChild(slot);
+      } else {
+        el.appendChild(tileEl);
+      }
     });
-    container.appendChild(river);
+  }
+
+  function renderArenaRivers(view, doraSet) {
+    const s = view.mySeat;
+    const lastId = view.lastDiscardTileId || null;
+    renderSingleRiver('river-bot', view.players[s], doraSet, 'bot', lastId);
+    renderSingleRiver('river-right', view.players[(s + 1) % 4], doraSet, 'right', lastId);
+    renderSingleRiver('river-top', view.players[(s + 2) % 4], doraSet, 'top', lastId);
+    renderSingleRiver('river-left', view.players[(s + 3) % 4], doraSet, 'left', lastId);
   }
 
   function renderCenter(view) {
@@ -229,8 +223,8 @@
     $('hud-round').textContent = roundTitle;
     $('center-round-title').textContent = roundTitle;
     $('center-honba').textContent = `${view.honba}본장`;
-    $('center-riichi-pot').textContent = `공탁 ${view.riichiSticks}`;
-    $('center-wall-count').textContent = `남은 패 ${view.remainingWall}`;
+    $('center-riichi-pot').textContent = `리치봉 ×${view.riichiSticks}`;
+    $('center-wall-count').textContent = `×${view.remainingWall}`;
 
     const ruleObj = C.TABLE_RULES[view.tableRule];
     const rulePill = $('hud-rule-pill');
@@ -241,7 +235,7 @@
       rulePill.classList.add('hidden');
     }
 
-    // Dora row (up to 5 slots)
+    // Top-left Dora indicator bar (5 slots)
     const doraRow = $('center-dora-row');
     doraRow.innerHTML = '';
     for (let i = 0; i < 5; i++) {
@@ -252,18 +246,23 @@
       }
     }
 
-    // Compass
-    $('comp-hub').textContent = C.WIND_CHARS[view.roundWind];
+    // Center hub 4 edges: Wind + Score + Active turn highlight
     const relSeats = [
-      { el: $('comp-bot'), seat: view.mySeat },
-      { el: $('comp-right'), seat: (view.mySeat + 1) % 4 },
-      { el: $('comp-top'), seat: (view.mySeat + 2) % 4 },
-      { el: $('comp-left'), seat: (view.mySeat + 3) % 4 },
+      { el: $('hub-bot'), seat: view.mySeat },
+      { el: $('hub-right'), seat: (view.mySeat + 1) % 4 },
+      { el: $('hub-top'), seat: (view.mySeat + 2) % 4 },
+      { el: $('hub-left'), seat: (view.mySeat + 3) % 4 },
     ];
     relSeats.forEach(({ el, seat }) => {
+      if (!el) return;
+      const p = view.players[seat];
       const wIdx = (seat - view.dealerIndex + 4) % 4;
-      el.textContent = `${C.WINDS[wIdx]}`;
-      el.classList.toggle('active', view.currentTurn === seat);
+      const isDealer = wIdx === 0;
+      el.innerHTML = `
+        <span class="hub-wind ${isDealer ? 'dealer' : ''}">${C.WINDS[wIdx]}</span>
+        <span class="hub-score">${p ? p.score.toLocaleString() : '25000'}</span>
+      `;
+      el.classList.toggle('active', view.currentTurn === seat && view.phase !== 'ROUND_RESULT');
     });
 
     // Turn banner
@@ -509,18 +508,6 @@
       meta.appendChild(badges);
     }
 
-    // River
-    const river = $('self-river');
-    river.innerHTML = '';
-    me.discards.forEach((d) => {
-      if (d.wasCalled) return;
-      river.appendChild(createTileEl(d, {
-        size: 'sm',
-        riichiSide: Boolean(d.isRiichiTile),
-        isDora: doraSet.has(d.kind),
-      }));
-    });
-
     // Hand
     const handWrap = $('self-hand');
     handWrap.innerHTML = '';
@@ -610,6 +597,7 @@
     renderOpponentSeat('seat-top', view.players[(s + 2) % 4], (s + 2) % 4, view, doraSet);
     renderOpponentSeat('seat-left', view.players[(s + 3) % 4], (s + 3) % 4, view, doraSet);
     renderCenter(view);
+    renderArenaRivers(view, doraSet);
     renderSelfSeat(view, doraSet);
 
     renderAugmentDraftModal(view);

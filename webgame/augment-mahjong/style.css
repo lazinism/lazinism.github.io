@@ -508,21 +508,56 @@ body {
   border-radius: 9px;
 }
 
-/* ===== Table Grid ===== */
+/* ===== Table Grid (Tenhou / Mahjong Soul Central Arena) ===== */
 #mahjong-table {
+  --rv-w: 25px;
+  --rv-h: 35px;
+  --rv-gap: 2px;
+  --hub-size: calc(var(--rv-w) * 6 + var(--rv-gap) * 5);
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 6px 8px 6px;
+  padding: 6px 10px 6px;
   gap: 4px;
   position: relative;
 }
 
+.dora-panel {
+  position: absolute;
+  top: 6px;
+  left: 10px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(7, 17, 26, 0.86);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.dora-tiles {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.dora-counters {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
 .opp-seat {
-  background: rgba(6, 20, 17, 0.68);
-  border: 1px solid rgba(148, 210, 189, 0.18);
+  background: rgba(6, 20, 22, 0.72);
+  border: 1px solid rgba(148, 210, 189, 0.2);
   border-radius: 12px;
   padding: 5px 8px;
   display: flex;
@@ -533,7 +568,7 @@ body {
 
 .opp-seat.is-active {
   border-color: var(--gold);
-  box-shadow: 0 0 14px rgba(251, 191, 36, 0.28);
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.32);
 }
 
 .opp-seat.is-riichi {
@@ -541,7 +576,7 @@ body {
 }
 
 .opp-top {
-  max-width: 680px;
+  max-width: 440px;
   width: 100%;
   margin: 0 auto;
 }
@@ -550,15 +585,15 @@ body {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(120px, 1.05fr) minmax(200px, 1.35fr) minmax(120px, 1.05fr);
-  gap: 6px;
-  align-items: stretch;
+  grid-template-columns: minmax(110px, 190px) 1fr minmax(110px, 190px);
+  gap: 8px;
+  align-items: center;
 }
 
 .opp-side {
-  min-height: 0;
+  align-self: center;
+  max-height: 100%;
   overflow: hidden;
-  justify-content: space-between;
 }
 
 .seat-head {
@@ -655,132 +690,207 @@ body {
   gap: 4px;
 }
 
-.river-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
+/* ===== Central 4-Sided Discard Arena ===== */
+#table-arena {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 1fr var(--hub-size) 1fr;
+  grid-template-rows: 1fr var(--hub-size) 1fr;
+  gap: 5px;
   align-items: center;
-  align-content: flex-start;
+  justify-items: center;
+  min-height: 0;
+}
+
+.center-hub {
+  grid-column: 2;
+  grid-row: 2;
+  width: var(--hub-size);
+  height: var(--hub-size);
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(14, 24, 34, 0.96), rgba(7, 14, 22, 0.98));
+  border: 2px solid rgba(148, 189, 210, 0.35);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.65), 0 8px 24px rgba(0, 0, 0, 0.5);
+  display: grid;
+  grid-template-columns: 24px 1fr 24px;
+  grid-template-rows: 24px 1fr 24px;
+  align-items: center;
+  justify-items: center;
+  padding: 4px;
   overflow: hidden;
 }
 
-.river-self {
-  justify-content: center;
-  max-height: 76px;
-  overflow-y: auto;
-}
-
-/* Center Arena */
-#table-center {
-  background: radial-gradient(circle at center, rgba(6, 26, 22, 0.9), rgba(4, 16, 14, 0.95));
-  border: 1px solid rgba(251, 191, 36, 0.26);
-  border-radius: 16px;
-  padding: 7px 8px;
+.hub-core {
+  grid-column: 2;
+  grid-row: 2;
+  text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 5px;
-  position: relative;
-}
-
-.center-header {
-  text-align: center;
+  justify-content: center;
+  gap: 2px;
 }
 
 .center-round {
   font-size: 14px;
   font-weight: 900;
+  color: #38bdf8;
+  letter-spacing: 0.04em;
+}
+
+.center-wall {
+  font-size: 12px;
+  font-weight: 800;
   color: #fde68a;
+  font-variant-numeric: tabular-nums;
 }
 
-.center-counters {
-  font-size: 11px;
-  color: var(--text-dim);
-  display: flex;
-  gap: 4px;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-.dora-strip {
+.hub-edge {
   display: flex;
   align-items: center;
-  gap: 6px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(251, 191, 36, 0.2);
-  border-radius: 10px;
-  padding: 4px 8px;
-}
-
-.dora-label {
+  justify-content: center;
+  gap: 4px;
   font-size: 10.5px;
   font-weight: 800;
-  color: #fbbf24;
+  color: #cbd5e1;
+  border-radius: 6px;
+  padding: 1px 5px;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
-.dora-tiles {
-  display: flex;
-  gap: 3px;
-  align-items: center;
+.hub-edge.active {
+  background: rgba(251, 191, 36, 0.25);
+  color: #fef08a;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.4);
 }
 
-.compass-box {
-  display: grid;
-  grid-template-columns: 38px 34px 38px;
-  grid-template-rows: 22px 28px 22px;
-  place-items: center;
-  gap: 2px;
-  font-size: 10px;
-  font-weight: 800;
+.hub-top {
+  grid-column: 1 / 4;
+  grid-row: 1;
+  transform: rotate(180deg);
 }
 
-.c-top { grid-column: 2; grid-row: 1; }
-.c-left { grid-column: 1; grid-row: 2; }
-.compass-hub {
-  grid-column: 2;
+.hub-bot {
+  grid-column: 1 / 4;
+  grid-row: 3;
+}
+
+.hub-left {
+  grid-column: 1;
   grid-row: 2;
-  width: 30px;
-  height: 26px;
-  border-radius: 8px;
-  background: rgba(251, 191, 36, 0.16);
-  border: 1px solid rgba(251, 191, 36, 0.45);
+  transform: rotate(90deg);
+}
+
+.hub-right {
+  grid-column: 3;
+  grid-row: 2;
+  transform: rotate(-90deg);
+}
+
+.hub-wind {
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+}
+
+.hub-wind.dealer {
+  background: #dc2626;
+  color: #fff;
+}
+
+.hub-score {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 4-Sided Rivers Flush Against Hub */
+.arena-river {
+  display: grid;
+  gap: var(--rv-gap);
+}
+
+.river-bot {
+  grid-column: 2;
+  grid-row: 3;
+  align-self: start;
+  justify-self: center;
+  grid-template-columns: repeat(6, var(--rv-w));
+  width: var(--hub-size);
+}
+
+.river-top {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+  justify-self: center;
+  grid-template-columns: repeat(6, var(--rv-w));
+  width: var(--hub-size);
+  transform: rotate(180deg);
+}
+
+.river-left {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: end;
+  align-self: center;
+  grid-template-rows: repeat(6, var(--rv-w));
+  grid-auto-flow: column;
+  direction: rtl;
+  height: var(--hub-size);
+}
+
+.river-right {
+  grid-column: 3;
+  grid-row: 2;
+  justify-self: start;
+  align-self: center;
+  grid-template-rows: repeat(6, var(--rv-w));
+  grid-auto-flow: column;
+  height: var(--hub-size);
+}
+
+.rv-side-slot {
+  width: var(--rv-h);
+  height: var(--rv-w);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
-  color: #fde68a;
-}
-.c-right { grid-column: 3; grid-row: 2; }
-.c-bot { grid-column: 2; grid-row: 3; }
-
-.compass-cell {
-  padding: 2px 5px;
-  border-radius: 6px;
-  color: var(--text-dim);
-  background: rgba(255, 255, 255, 0.04);
+  direction: ltr;
 }
 
-.compass-cell.active {
-  background: rgba(251, 191, 36, 0.26);
-  color: #fef08a;
-  box-shadow: 0 0 8px rgba(251, 191, 36, 0.35);
+.rv-side-slot.rv-left .mj-tile {
+  transform: rotate(90deg);
+}
+
+.rv-side-slot.rv-right .mj-tile {
+  transform: rotate(-90deg);
+}
+
+.rv-side-slot.is-riichi-slot .mj-tile {
+  transform: rotate(0deg) !important;
+  margin: 0 !important;
 }
 
 .call-banner {
   position: absolute;
-  bottom: 8px;
+  top: 50%;
   left: 50%;
-  transform: translateX(-50%);
-  padding: 4px 12px;
+  transform: translate(-50%, -50%);
+  padding: 6px 16px;
   border-radius: 999px;
-  background: rgba(225, 29, 72, 0.92);
+  background: rgba(225, 29, 72, 0.94);
   color: #fff;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 900;
-  box-shadow: 0 6px 18px rgba(225, 29, 72, 0.45);
+  box-shadow: 0 8px 24px rgba(225, 29, 72, 0.55);
   white-space: nowrap;
-  z-index: 5;
+  z-index: 12;
+  pointer-events: none;
 }
 
 /* ===== Self Area (Bottom) ===== */
@@ -952,6 +1062,13 @@ body {
   transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease;
 }
 
+.mj-tile.rv {
+  --tile-w: var(--rv-w, 25px);
+  --tile-h: var(--rv-h, 35px);
+  border-radius: 3.5px;
+  box-shadow: 0 2px 0 #7b7059, 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+
 .mj-tile.sm {
   --tile-w: 24px;
   --tile-h: 34px;
@@ -967,14 +1084,26 @@ body {
 }
 
 .mj-tile.back {
-  background: linear-gradient(160deg, #0d9488 0%, #0f766e 60%, #115e59 100%);
-  border-color: #2dd4bf;
-  box-shadow: 0 2px 0 #094540;
+  background: linear-gradient(160deg, #f59e0b 0%, #d97706 65%, #b45309 100%);
+  border-color: #fde68a;
+  box-shadow: 0 2px 0 #78350f;
 }
 
 .mj-tile.back.xs {
   --tile-w: 14px;
   --tile-h: 20px;
+}
+
+.tile-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.mj-tile.latest-discard {
+  box-shadow: 0 0 0 2px #38bdf8, 0 0 12px rgba(56, 189, 248, 0.65), 0 2px 0 #7b7059;
+  z-index: 2;
 }
 
 .mj-tile.clickable {
@@ -1369,20 +1498,44 @@ body {
 }
 
 /* ===== Mobile Responsive ===== */
-@media (max-width: 780px) {
+@media (max-width: 860px) {
   #mahjong-table {
+    --rv-w: 19px;
+    --rv-h: 27px;
+    --rv-gap: 1.5px;
     padding: 4px 4px 5px;
     gap: 3px;
   }
 
+  .dora-panel {
+    position: static;
+    align-self: flex-start;
+    flex-direction: row;
+    align-items: center;
+    padding: 3px 7px;
+  }
+
   #table-middle {
-    grid-template-columns: 1fr 1.15fr 1fr;
+    grid-template-columns: 78px 1fr 78px;
     gap: 4px;
   }
 
+  .center-round {
+    font-size: 11.5px;
+  }
+
+  .center-wall {
+    font-size: 10px;
+  }
+
+  .hub-edge {
+    font-size: 8.5px;
+    padding: 0 2px;
+  }
+
   .mj-tile {
-    --tile-w: 28px;
-    --tile-h: 40px;
+    --tile-w: 29px;
+    --tile-h: 41px;
   }
 
   .mj-tile.sm {
@@ -1408,20 +1561,32 @@ body {
     justify-content: flex-start;
   }
 
-  .compass-box {
-    grid-template-columns: 30px 28px 30px;
-    grid-template-rows: 18px 22px 18px;
-    font-size: 9px;
+  .seat-head {
+    font-size: 10px;
   }
 
-  .seat-head {
-    font-size: 10.5px;
+  .opp-side .opp-tiles-row {
+    display: none;
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 520px) {
+  #mahjong-table {
+    --rv-w: 16px;
+    --rv-h: 22px;
+    --rv-gap: 1px;
+  }
+
+  #table-middle {
+    grid-template-columns: 1fr;
+  }
+
+  .opp-side {
+    display: none;
+  }
+
   .mj-tile {
-    --tile-w: 21px;
+    --tile-w: 22px;
     --tile-h: 32px;
   }
 
@@ -1431,9 +1596,5 @@ body {
 
   .mj-tile.just-drew {
     margin-left: 4px;
-  }
-
-  .opp-side .opp-tiles-row {
-    display: none;
   }
 }
