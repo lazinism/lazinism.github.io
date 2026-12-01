@@ -690,13 +690,26 @@
     }
     const tObj = pl.hand[selectedHandIdx] || pl.hand[0];
     const groups = getBoardGroups(pl);
+    const distinctMovable = [];
+    let hasHomeChoice = false;
+
     for (const grp of groups) {
       if (getPieceMoveOptions(grp.leadPiece, tObj.steps, pl).length > 0) {
-        selectedPieceId = grp.leadPiece.id;
-        return;
+        if (grp.pos === C.HOME_POS) {
+          if (hasHomeChoice) continue;
+          hasHomeChoice = true;
+        }
+        distinctMovable.push(grp);
       }
     }
-    selectedPieceId = null;
+
+    // Only auto-select when there is a single unambiguous choice;
+    // otherwise let the player click any board piece (or launch a waiting piece) freely!
+    if (distinctMovable.length === 1) {
+      selectedPieceId = distinctMovable[0].leadPiece.id;
+    } else {
+      selectedPieceId = null;
+    }
   }
 
   function performRerollThrow(playerIdx) {
@@ -1495,6 +1508,27 @@
     }
 
     // Normal Move Preview Branch Prompt (when selected piece has 2 branches or confirm convenience)
+    if (cur.hand.length > 0 && cur.throwsLeft === 0) {
+      const throwObj = cur.hand[selectedHandIdx] || cur.hand[0];
+      if (!selectedPieceId && throwObj) {
+        const homePiece = cur.pieces.find((p) => p.pos === C.HOME_POS);
+        const canLaunchHome = homePiece && getPieceMoveOptions(homePiece, throwObj.steps, cur).length > 0;
+        const buttons = [];
+        if (canLaunchHome) {
+          buttons.push({
+            label: '새 말 출진 선택',
+            primary: false,
+            action: () => { selectedPieceId = homePiece.id; refreshAll(); },
+          });
+        }
+        return {
+          title: `👆 이동할 말을 선택하세요 (${C.THROW_TYPES[throwObj.type].label})`,
+          desc: '판 위 내 말을 클릭하거나 아래 말 버튼으로 선택하세요.',
+          buttons,
+        };
+      }
+    }
+
     if (selectedPieceId && cur.hand.length > 0) {
       const throwObj = cur.hand[selectedHandIdx] || cur.hand[0];
       const lead = cur.pieces.find((p) => p.id === selectedPieceId);
@@ -1505,24 +1539,41 @@
           return {
             title: `⚡ 분기 선택 (${fromText} · ${C.THROW_TYPES[throwObj.type].label})`,
             desc: '지름길로 갈지 외곽으로 갈지 선택하세요 (또는 판 위 원 클릭)',
-            buttons: opts.map((opt, idx) => ({
-              label: opt.branchLabel || `경로 ${idx + 1}`,
-              primary: opt.isShortcut,
-              action: () => dispatchIntent('MOVE', { handIdx: selectedHandIdx, pieceId: lead.id, optionIdx: idx }),
-            })),
+            buttons: [
+              ...opts.map((opt, idx) => ({
+                label: opt.branchLabel || `경로 ${idx + 1}`,
+                primary: opt.isShortcut,
+                action: () => dispatchIntent('MOVE', { handIdx: selectedHandIdx, pieceId: lead.id, optionIdx: idx }),
+              })),
+              { label: '선택 해제', action: () => { selectedPieceId = null; refreshAll(); } },
+            ],
           };
         }
         if (opts.length === 1) {
           const o = opts[0];
           const destText = o.isFinish ? '🏁 완주!' : o.dest === 0 ? '참먹이(0칸)' : `${o.dest}칸`;
+          const ownOnDest = !o.isFinish
+            ? cur.pieces.find((p) => p.pos === o.dest && p.pos !== lead.pos)
+            : null;
+          const isCapture = !o.isFinish && state.players.some((pl2) =>
+            isEnemy(cur, pl2) && !(pl2.fogTurns > 0) && pl2.pieces.some((ep) => ep.pos === o.dest)
+          );
+          const buttons = [{
+            label: o.isFinish ? '🏁 완주하기' : isCapture ? '⚔️ 잡기 확정 ▶' : ownOnDest ? '🤝 업기 확정 ▶' : '이동 확정 ▶',
+            primary: true,
+            action: () => dispatchIntent('MOVE', { handIdx: selectedHandIdx, pieceId: lead.id, optionIdx: 0 }),
+          }];
+          if (ownOnDest) {
+            buttons.push({
+              label: `대신 ${o.dest === 0 ? '참먹이' : `${o.dest}칸`} 말 선택`,
+              primary: false,
+              action: () => { selectedPieceId = ownOnDest.id; refreshAll(); },
+            });
+          }
           return {
             title: `${fromText} → ${destText}`,
             desc: '강조된 칸을 클릭하거나 아래 버튼 / Enter를 눌러 이동하세요.',
-            buttons: [{
-              label: o.isFinish ? '🏁 완주하기' : '이동 확정 ▶',
-              primary: true,
-              action: () => dispatchIntent('MOVE', { handIdx: selectedHandIdx, pieceId: lead.id, optionIdx: 0 }),
-            }],
+            buttons,
           };
         }
       }
@@ -1845,7 +1896,13 @@
     if (!state || !canControlCurrentTurn()) return;
     const renderSt = buildRenderState();
     const hit = renderer.hitTest(clientX, clientY, renderSt);
-    if (!hit) return;
+    if (!hit) {
+      if (selectedPieceId) {
+        selectedPieceId = null;
+        refreshAll();
+      }
+      return;
+    }
 
     const cur = state.players[state.turnIndex];
 
@@ -1882,6 +1939,17 @@
         }
         selectedPieceId = ownAtNode.id;
         refreshAll();
+        return;
+      }
+
+      // Clicking Start corner (node 0) when no own piece sits on 0 selects a waiting HOME piece
+      if (hit.nodeId === 0 && cur.hand.length > 0) {
+        const homePiece = cur.pieces.find((p) => p.pos === C.HOME_POS);
+        const throwObj = cur.hand[selectedHandIdx] || cur.hand[0];
+        if (homePiece && getPieceMoveOptions(homePiece, throwObj.steps, cur).length > 0) {
+          selectedPieceId = homePiece.id;
+          refreshAll();
+        }
       }
     }
   }

@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '1.0.1';
+  const APP_VERSION = '1.0.2';
   const STORAGE_BEST_KEY = 'augment_yut_best_score_v1';
   const STORAGE_STATS_KEY = 'augment_yut_stats_v1';
   const STORAGE_NICK_KEY = 'augment_yut_nickname_v1';
