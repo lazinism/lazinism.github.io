@@ -15,8 +15,26 @@
   let activePickerType = null; // null | 'chii' | 'kan'
   let toastTimer = null;
   let callBannerTimer = null;
+  let dragState = null;
+  let suppressNextClick = false;
 
   let callbacks = {};
+
+  function cleanupDrag() {
+    if (!dragState) return;
+    window.removeEventListener('pointermove', dragState.onMove);
+    window.removeEventListener('pointerup', dragState.onEnd);
+    window.removeEventListener('pointercancel', dragState.onEnd);
+    if (dragState.ghostEl && dragState.ghostEl.parentNode) {
+      dragState.ghostEl.parentNode.removeChild(dragState.ghostEl);
+    }
+    if (dragState.tileEl) {
+      dragState.tileEl.classList.remove('dragging-origin');
+    }
+    const riverBot = $('river-bot');
+    if (riverBot) riverBot.classList.remove('drop-ready');
+    dragState = null;
+  }
 
   function setCallbacks(cbs) {
     callbacks = cbs || {};
@@ -81,6 +99,11 @@
     if (T.isNumberKind(tile.kind)) {
       const suitCls = tile.red ? 'cn-red' : ['cn-m', 'cn-p', 'cn-s'][T.getSuitIndex(tile.kind)];
       cornerNumHtml = `<span class="tile-corner-num ${suitCls}">${T.getNumber(tile.kind)}</span>`;
+    } else if (T.isHonorKind(tile.kind)) {
+      const honorLabels = ['E', 'S', 'W', 'N', 'Wh', 'G', 'R'];
+      const honorCls = ['cn-p', 'cn-p', 'cn-p', 'cn-p', 'cn-wh', 'cn-s', 'cn-red'];
+      const hIdx = tile.kind - 27;
+      cornerNumHtml = `<span class="tile-corner-num ${honorCls[hIdx]}">${honorLabels[hIdx]}</span>`;
     }
 
     el.innerHTML = badgeHtml + cornerNumHtml + T.renderTileSvg(tile.kind, Boolean(tile.red));
@@ -613,7 +636,98 @@
             renderWaitHintBar(view, doraSet);
           }
         });
+        tileEl.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          cleanupDrag();
+
+          const handRect = handWrap.getBoundingClientRect();
+          const st = {
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            handTop: handRect.top,
+            tile,
+            tileEl,
+            ghostEl: null,
+            active: false,
+            dropReady: false,
+            onMove: null,
+            onEnd: null,
+          };
+
+          st.onMove = (ev) => {
+            if (!dragState || ev.pointerId !== st.pointerId) return;
+            const dx = ev.clientX - st.startX;
+            const dy = ev.clientY - st.startY;
+
+            if (!st.active) {
+              if (ev.pointerType === 'touch' && Math.abs(dx) > 14 && Math.abs(dy) < 8) {
+                cleanupDrag();
+                return;
+              }
+              if ((dy < -10 && Math.abs(dy) >= Math.abs(dx) * 0.65) || dy < -22) {
+                st.active = true;
+                st.tileEl.classList.add('dragging-origin');
+                const ghost = createTileEl(tile, {
+                  isDora: doraSet.has(tile.kind),
+                  halfJokerActive: showHalfBadge,
+                });
+                ghost.classList.add('drag-ghost-tile');
+                document.body.appendChild(ghost);
+                st.ghostEl = ghost;
+                hoveredTileId = tile.id;
+                renderWaitHintBar(view, doraSet);
+                window.MjAudio && window.MjAudio.playClick();
+              } else {
+                return;
+              }
+            }
+
+            if (st.ghostEl) {
+              st.ghostEl.style.left = `${ev.clientX}px`;
+              st.ghostEl.style.top = `${ev.clientY}px`;
+              const ready = dy <= -42 || ev.clientY < st.handTop - 10;
+              st.dropReady = ready;
+              st.ghostEl.classList.toggle('drop-ready', ready);
+              const riverBot = $('river-bot');
+              if (riverBot) riverBot.classList.toggle('drop-ready', ready);
+            }
+          };
+
+          st.onEnd = (ev) => {
+            if (!dragState || ev.pointerId !== st.pointerId) return;
+            const wasActive = st.active;
+            const wasReady = st.dropReady;
+            cleanupDrag();
+            if (!wasActive) return;
+
+            suppressNextClick = true;
+            setTimeout(() => {
+              suppressNextClick = false;
+            }, 120);
+
+            if (ev.type === 'pointerup' && wasReady) {
+              const mode = riichiSelectMode;
+              selectedTileId = null;
+              hoveredTileId = null;
+              riichiSelectMode = null;
+              activePickerType = null;
+              callbacks.onDiscardTile && callbacks.onDiscardTile(tile.id, mode);
+            } else {
+              selectedTileId = tile.id;
+              hoveredTileId = null;
+              renderSelfSeat(view, doraSet);
+              renderWaitHintBar(view, doraSet);
+            }
+          };
+
+          dragState = st;
+          window.addEventListener('pointermove', st.onMove);
+          window.addEventListener('pointerup', st.onEnd);
+          window.addEventListener('pointercancel', st.onEnd);
+        });
         tileEl.addEventListener('click', () => {
+          if (suppressNextClick) return;
           if (selectedTileId === tile.id) {
             const mode = riichiSelectMode;
             selectedTileId = null;
@@ -645,6 +759,7 @@
 
   function renderGame(view) {
     if (!view) return;
+    cleanupDrag();
     if (view.phase !== 'DISCARD' || view.currentTurn !== view.mySeat) {
       riichiSelectMode = null;
       activePickerType = null;
@@ -984,6 +1099,7 @@
   }
 
   function clearSelection() {
+    cleanupDrag();
     selectedTileId = null;
     hoveredTileId = null;
     riichiSelectMode = null;
