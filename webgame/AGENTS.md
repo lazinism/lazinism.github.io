@@ -77,10 +77,3 @@ webgame/
 
 4. **Git 명령 간소화**
    - 커밋 및 푸시 요청 시 불필요한 중복 상태 조회(`git show`, `git log` 등)를 연달아 실행하지 않고 `git add` → `git commit` → `git push` 절차만 간결하게 수행합니다.
-
-
-## Push Approval Notification Rule (푸시 승인 전 알림)
-
-- `git push` 명령을 실행해야 하거나 `Ask` 승인이 필요한 푸시 단계에 진입하기 **직전**에, 먼저 아래 명령을 실행해 Windows 11 알림 배너를 띄운다.
-  `powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\yjm00\.gemini\config\notify.ps1"`
-- 알림 스크립트 실행 시 불필요한 설명 문구는 생략하고 `git push` 단계로 바로 이어간다.
