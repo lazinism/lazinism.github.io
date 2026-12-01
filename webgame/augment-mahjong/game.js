@@ -2022,6 +2022,35 @@
     $('btn-rules').addEventListener('click', () => $('modal-rules').classList.remove('hidden'));
     $('btn-rules-close').addEventListener('click', () => $('modal-rules').classList.add('hidden'));
 
+    const TILE_NUM_KEY = 'augment_mahjong_tile_num_v1';
+    let showTileNums = true;
+    try {
+      const savedNum = localStorage.getItem(TILE_NUM_KEY);
+      if (savedNum !== null) showTileNums = savedNum === '1';
+    } catch { /* noop */ }
+
+    const applyTileNumsPref = (enabled) => {
+      showTileNums = Boolean(enabled);
+      document.body.classList.toggle('show-tile-nums', showTileNums);
+      const chk = $('chk-tile-nums');
+      if (chk) chk.checked = showTileNums;
+      const btn = $('btn-tile-nums');
+      if (btn) {
+        btn.classList.toggle('active', showTileNums);
+        btn.textContent = showTileNums ? '🔢 1~9 ON' : '🔢 1~9';
+      }
+      try {
+        localStorage.setItem(TILE_NUM_KEY, showTileNums ? '1' : '0');
+      } catch { /* noop */ }
+    };
+    applyTileNumsPref(showTileNums);
+
+    $('chk-tile-nums').addEventListener('change', (e) => applyTileNumsPref(e.target.checked));
+    $('btn-tile-nums').addEventListener('click', () => {
+      applyTileNumsPref(!showTileNums);
+      Audio.playClick();
+    });
+
     const updateMuteIcon = () => {
       $('btn-mute').textContent = Audio.isMuted() ? '🔇' : '🔊';
     };

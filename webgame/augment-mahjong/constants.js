@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '1.0.1';
+  const APP_VERSION = '1.0.2';
   const BEST_SCORE_KEY = 'augment_mahjong_best_score_v1';
   const STATS_KEY = 'augment_mahjong_stats_v1';
 

@@ -77,7 +77,13 @@
       ? '<span class="joker-badge">변신</span>'
       : '';
 
-    el.innerHTML = badgeHtml + T.renderTileSvg(tile.kind, Boolean(tile.red));
+    let cornerNumHtml = '';
+    if (T.isNumberKind(tile.kind)) {
+      const suitCls = tile.red ? 'cn-red' : ['cn-m', 'cn-p', 'cn-s'][T.getSuitIndex(tile.kind)];
+      cornerNumHtml = `<span class="tile-corner-num ${suitCls}">${T.getNumber(tile.kind)}</span>`;
+    }
+
+    el.innerHTML = badgeHtml + cornerNumHtml + T.renderTileSvg(tile.kind, Boolean(tile.red));
     return el;
   }
 
@@ -190,7 +196,7 @@
     el.innerHTML = '';
 
     const visibleDiscards = (player.discards || []).filter((d) => !d.wasCalled);
-    visibleDiscards.forEach((d) => {
+    visibleDiscards.forEach((d, idx) => {
       const tileEl = createTileEl(d, {
         size: 'rv',
         riichiSide: Boolean(d.isRiichiTile),
@@ -201,6 +207,11 @@
       if (orientation === 'left' || orientation === 'right') {
         const slot = document.createElement('div');
         slot.className = `rv-side-slot rv-${orientation}${d.isRiichiTile ? ' is-riichi-slot' : ''}`;
+        if (orientation === 'right') {
+          // Right player (하가) discards from their left (bottom) to right (top), growing rightward
+          slot.style.gridRow = String(6 - (idx % 6));
+          slot.style.gridColumn = String(Math.floor(idx / 6) + 1);
+        }
         slot.appendChild(tileEl);
         el.appendChild(slot);
       } else {
@@ -220,11 +231,18 @@
 
   function renderCenter(view) {
     const roundTitle = `${C.WINDS[view.roundWind]} ${view.roundNum}국`;
+    const isLowWall = view.remainingWall <= 16;
     $('hud-round').textContent = roundTitle;
+    const hudWall = $('hud-wall');
+    hudWall.textContent = `남은 패 ${view.remainingWall}장`;
+    hudWall.classList.toggle('low-wall', isLowWall);
+
     $('center-round-title').textContent = roundTitle;
     $('center-honba').textContent = `${view.honba}본장`;
     $('center-riichi-pot').textContent = `리치봉 ×${view.riichiSticks}`;
-    $('center-wall-count').textContent = `×${view.remainingWall}`;
+    const wallEl = $('center-wall-count');
+    wallEl.textContent = `남은 ${view.remainingWall}장`;
+    wallEl.classList.toggle('low-wall', isLowWall);
 
     const ruleObj = C.TABLE_RULES[view.tableRule];
     const rulePill = $('hud-rule-pill');
@@ -280,6 +298,49 @@
     $('hud-turn-banner').textContent = banner;
   }
 
+  function countVisibleByKind(view) {
+    const counts = new Array(34).fill(0);
+    (view.doraIndicators || []).forEach((d) => {
+      if (d.kind >= 0 && d.kind < 34) counts[d.kind]++;
+    });
+    (view.players || []).forEach((p) => {
+      (p.discards || []).forEach((d) => {
+        if (!d.wasCalled && d.kind >= 0 && d.kind < 34) counts[d.kind]++;
+      });
+      (p.melds || []).forEach((m) => {
+        (m.tiles || []).forEach((t) => {
+          if (t.kind >= 0 && t.kind < 34) counts[t.kind]++;
+        });
+      });
+      if (Array.isArray(p.hand)) {
+        p.hand.forEach((t) => {
+          if (t.kind >= 0 && t.kind < 34) counts[t.kind]++;
+        });
+      }
+    });
+    return counts;
+  }
+
+  function appendWaitChips(bar, waits, doraSet, visibleCounts) {
+    let totalLeft = 0;
+    waits.forEach((wk) => {
+      const left = Math.max(0, 4 - (visibleCounts[wk] || 0));
+      totalLeft += left;
+      const chip = document.createElement('span');
+      chip.className = `wait-tile-chip${left === 0 ? ' empty' : ''}`;
+      chip.appendChild(createTileEl(wk, { size: 'xs', isDora: doraSet.has(wk) }));
+      const cnt = document.createElement('span');
+      cnt.className = 'wait-left-num';
+      cnt.textContent = `${left}장`;
+      chip.appendChild(cnt);
+      bar.appendChild(chip);
+    });
+    const sum = document.createElement('span');
+    sum.className = 'wait-total-badge';
+    sum.textContent = `총 ${totalLeft}장`;
+    bar.appendChild(sum);
+  }
+
   function renderWaitHintBar(view, doraSet) {
     const bar = $('wait-hint-bar');
     const me = view.players[view.mySeat];
@@ -290,6 +351,7 @@
 
     const previewTileId = hoveredTileId || selectedTileId;
     const isMyDiscardTurn = view.phase === 'DISCARD' && view.currentTurn === view.mySeat;
+    const visibleCounts = countVisibleByKind(view);
 
     if (isMyDiscardTurn && previewTileId && callbacks.getDiscardPreviewWaits) {
       const preview = callbacks.getDiscardPreviewWaits(previewTileId);
@@ -299,11 +361,9 @@
         const label = document.createElement('span');
         label.textContent = preview.isFuriten
           ? '⚠️ 버리면 후리텐 텐파이:'
-          : '🎯 이 패를 버리면 텐파이 대기:';
+          : '🎯 버리면 텐파이:';
         bar.appendChild(label);
-        preview.waits.forEach((wk) => {
-          bar.appendChild(createTileEl(wk, { size: 'xs', isDora: doraSet.has(wk) }));
-        });
+        appendWaitChips(bar, preview.waits, doraSet, visibleCounts);
         bar.classList.remove('hidden');
         return;
       }
@@ -313,11 +373,9 @@
       bar.innerHTML = '';
       bar.className = `wait-hint-bar${view.myFuriten ? ' furiten' : ''}`;
       const label = document.createElement('span');
-      label.textContent = view.myFuriten ? '⚠️ 후리텐 (쯔모만 가능) 대기:' : '🎯 현재 텐파이 대기패:';
+      label.textContent = view.myFuriten ? '⚠️ 후리텐 (쯔모만 가능):' : '🎯 텐파이 대기:';
       bar.appendChild(label);
-      view.myWaits.forEach((wk) => {
-        bar.appendChild(createTileEl(wk, { size: 'xs', isDora: doraSet.has(wk) }));
-      });
+      appendWaitChips(bar, view.myWaits, doraSet, visibleCounts);
       bar.classList.remove('hidden');
       return;
     }

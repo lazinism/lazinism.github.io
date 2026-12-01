@@ -471,6 +471,25 @@ body {
   color: #fde68a;
 }
 
+.pill-wall {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  color: #a7f3d0;
+  font-variant-numeric: tabular-nums;
+}
+
+.pill-wall.low-wall,
+.center-wall.low-wall {
+  color: #fda4af;
+  border-color: rgba(251, 113, 133, 0.55);
+  background: rgba(225, 29, 72, 0.22);
+}
+
+.center-wall.low-wall {
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
 .pill-rule {
   background: rgba(244, 114, 182, 0.16);
   border: 1px solid rgba(244, 114, 182, 0.35);
@@ -508,10 +527,39 @@ body {
   border-radius: 9px;
 }
 
+.icon-btn.active {
+  background: rgba(16, 185, 129, 0.28);
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #d1fae5;
+}
+
+.pref-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.pref-toggle-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--emerald);
+  cursor: pointer;
+}
+
 /* ===== Table Grid (Tenhou / Mahjong Soul Central Arena) ===== */
 #mahjong-table {
-  --rv-w: 25px;
-  --rv-h: 35px;
+  --rv-w: 31px;
+  --rv-h: 43px;
   --rv-gap: 2px;
   --hub-size: calc(var(--rv-w) * 6 + var(--rv-gap) * 5);
   flex: 1;
@@ -944,6 +992,37 @@ body {
   color: #fecdd3;
 }
 
+.wait-tile-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px 2px 3px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.wait-tile-chip.empty {
+  opacity: 0.5;
+}
+
+.wait-left-num {
+  font-size: 11px;
+  font-weight: 900;
+  color: #fde68a;
+  font-variant-numeric: tabular-nums;
+}
+
+.wait-total-badge {
+  font-size: 11.5px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fef08a;
+}
+
 .action-picker {
   display: flex;
   justify-content: center;
@@ -1044,15 +1123,15 @@ body {
   background: rgba(255, 255, 255, 0.05);
 }
 
-/* ===== 2D Mahjong Tile Styling ===== */
+/* ===== 2D Mahjong Tile Styling (Clean Japanese AMOS Style) ===== */
 .mj-tile {
   position: relative;
-  width: var(--tile-w, 38px);
-  height: var(--tile-h, 52px);
-  border-radius: 6px;
-  background: linear-gradient(180deg, #fffdf7 0%, #f5efe0 80%, #e4dac2 100%);
-  border: 1px solid #d2c6aa;
-  box-shadow: 0 3px 0 #8a7f67, 0 4px 8px rgba(0, 0, 0, 0.38);
+  width: var(--tile-w, 50px);
+  height: var(--tile-h, 68px);
+  border-radius: 7px;
+  background: linear-gradient(180deg, #ffffff 0%, #fcfcfa 76%, #eeede6 100%);
+  border: 1px solid #d4d4cc;
+  box-shadow: 0 3px 0 #94938a, 0 4px 10px rgba(0, 0, 0, 0.36);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1063,24 +1142,24 @@ body {
 }
 
 .mj-tile.rv {
-  --tile-w: var(--rv-w, 25px);
-  --tile-h: var(--rv-h, 35px);
-  border-radius: 3.5px;
-  box-shadow: 0 2px 0 #7b7059, 0 2px 4px rgba(0, 0, 0, 0.35);
+  --tile-w: var(--rv-w, 31px);
+  --tile-h: var(--rv-h, 43px);
+  border-radius: 4.5px;
+  box-shadow: 0 2px 0 #8a8980, 0 2px 5px rgba(0, 0, 0, 0.32);
 }
 
 .mj-tile.sm {
-  --tile-w: 24px;
-  --tile-h: 34px;
-  border-radius: 4px;
-  box-shadow: 0 2px 0 #7b7059, 0 2px 4px rgba(0, 0, 0, 0.35);
+  --tile-w: 32px;
+  --tile-h: 44px;
+  border-radius: 5px;
+  box-shadow: 0 2px 0 #8a8980, 0 2px 5px rgba(0, 0, 0, 0.32);
 }
 
 .mj-tile.xs {
-  --tile-w: 20px;
-  --tile-h: 28px;
+  --tile-w: 24px;
+  --tile-h: 34px;
   border-radius: 4px;
-  box-shadow: 0 2px 0 #7b7059;
+  box-shadow: 0 2px 0 #8a8980;
 }
 
 .mj-tile.back {
@@ -1090,8 +1169,8 @@ body {
 }
 
 .mj-tile.back.xs {
-  --tile-w: 14px;
-  --tile-h: 20px;
+  --tile-w: 16px;
+  --tile-h: 22px;
 }
 
 .tile-svg {
@@ -1101,8 +1180,32 @@ body {
   pointer-events: none;
 }
 
+.tile-corner-num {
+  display: none;
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  font-size: clamp(8px, calc(var(--tile-h, 68px) * 0.185), 12.5px);
+  font-weight: 900;
+  line-height: 1;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.86);
+  pointer-events: none;
+  z-index: 2;
+}
+
+body.show-tile-nums .tile-corner-num {
+  display: block;
+}
+
+.tile-corner-num.cn-m { color: #b91c1c; }
+.tile-corner-num.cn-p { color: #141820; }
+.tile-corner-num.cn-s { color: #166534; }
+.tile-corner-num.cn-red { color: #dc2626; }
+
 .mj-tile.latest-discard {
-  box-shadow: 0 0 0 2px #38bdf8, 0 0 12px rgba(56, 189, 248, 0.65), 0 2px 0 #7b7059;
+  box-shadow: 0 0 0 2px #38bdf8, 0 0 12px rgba(56, 189, 248, 0.65), 0 2px 0 #8a8980;
   z-index: 2;
 }
 
@@ -1111,16 +1214,16 @@ body {
 }
 
 .mj-tile.clickable:hover {
-  transform: translateY(-5px);
+  transform: translateY(-6px);
 }
 
 .mj-tile.selected {
-  transform: translateY(-11px) !important;
-  box-shadow: 0 0 0 2px #22d3ee, 0 7px 14px rgba(34, 211, 238, 0.45);
+  transform: translateY(-13px) !important;
+  box-shadow: 0 0 0 2px #22d3ee, 0 8px 16px rgba(34, 211, 238, 0.45);
 }
 
 .mj-tile.just-drew {
-  margin-left: 8px;
+  margin-left: 10px;
 }
 
 .mj-tile.riichi-side {
@@ -1134,12 +1237,11 @@ body {
 }
 
 .mj-tile.dora-glow {
-  box-shadow: 0 0 0 1.5px #f59e0b, 0 3px 0 #8a7f67, 0 0 10px rgba(251, 191, 36, 0.45);
+  box-shadow: 0 0 0 1.8px #f59e0b, 0 3px 0 #94938a, 0 0 10px rgba(251, 191, 36, 0.42);
 }
 
 .mj-tile.aka-tile {
-  background: linear-gradient(180deg, #fff5f5 0%, #ffe4e6 85%, #fecdd3 100%);
-  border-color: #fb7185;
+  border-color: #f87171;
 }
 
 .mj-tile.wild-tile {
@@ -1498,10 +1600,10 @@ body {
 }
 
 /* ===== Mobile Responsive ===== */
-@media (max-width: 860px) {
+@media (max-width: 920px) {
   #mahjong-table {
-    --rv-w: 19px;
-    --rv-h: 27px;
+    --rv-w: 23px;
+    --rv-h: 32px;
     --rv-gap: 1.5px;
     padding: 4px 4px 5px;
     gap: 3px;
@@ -1516,41 +1618,41 @@ body {
   }
 
   #table-middle {
-    grid-template-columns: 78px 1fr 78px;
+    grid-template-columns: 82px 1fr 82px;
     gap: 4px;
   }
 
   .center-round {
-    font-size: 11.5px;
+    font-size: 12px;
   }
 
   .center-wall {
-    font-size: 10px;
+    font-size: 10.5px;
   }
 
   .hub-edge {
-    font-size: 8.5px;
+    font-size: 9px;
     padding: 0 2px;
   }
 
   .mj-tile {
-    --tile-w: 29px;
-    --tile-h: 41px;
+    --tile-w: 38px;
+    --tile-h: 52px;
   }
 
   .mj-tile.sm {
-    --tile-w: 19px;
-    --tile-h: 27px;
+    --tile-w: 23px;
+    --tile-h: 32px;
   }
 
   .mj-tile.xs {
-    --tile-w: 16px;
-    --tile-h: 23px;
+    --tile-w: 19px;
+    --tile-h: 26px;
   }
 
   .mj-tile.back.xs {
-    --tile-w: 11px;
-    --tile-h: 16px;
+    --tile-w: 12px;
+    --tile-h: 17px;
   }
 
   .aug-cards-grid {
@@ -1570,10 +1672,10 @@ body {
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 540px) {
   #mahjong-table {
-    --rv-w: 16px;
-    --rv-h: 22px;
+    --rv-w: 19px;
+    --rv-h: 26px;
     --rv-gap: 1px;
   }
 
@@ -1586,8 +1688,8 @@ body {
   }
 
   .mj-tile {
-    --tile-w: 22px;
-    --tile-h: 32px;
+    --tile-w: clamp(24px, 6.2vw, 31px);
+    --tile-h: clamp(34px, 8.6vw, 43px);
   }
 
   .self-hand {
@@ -1595,6 +1697,6 @@ body {
   }
 
   .mj-tile.just-drew {
-    margin-left: 4px;
+    margin-left: 5px;
   }
 }

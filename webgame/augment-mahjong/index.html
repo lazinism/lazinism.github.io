@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>증강 마작 (AUGMENT MAHJONG) — 4인 리치마작 × 36종 증강</title>
-  <link rel="stylesheet" href="style.css?v=1.0.1" />
+  <link rel="stylesheet" href="style.css?v=1.0.2" />
 </head>
 <body>
   <div id="app">
@@ -71,13 +71,18 @@
             </div>
           </div>
 
+          <label class="pref-toggle-row">
+            <input id="chk-tile-nums" type="checkbox" checked />
+            <span>수패(만·통·삭) 우측 상단에 숫자(1~9) 표시</span>
+          </label>
+
           <div class="quick-tips">
             <span>✨ 동1·동2·동3국 증강 3택1 + 리롤</span>
             <span>🀄 적도라 3장 · 앞/뒷도라 · 텐파이 힌트</span>
             <span>📱 1탭 선택 → 2탭 버리기 (호버 미리보기)</span>
           </div>
         </div>
-        <div class="version-tag" aria-label="게임 버전">v1.0.1</div>
+        <div class="version-tag" aria-label="게임 버전">v1.0.2</div>
       </section>
 
       <!-- Online Lobby Overlay -->
@@ -131,11 +136,13 @@
         <header id="top-hud">
           <div class="hud-left">
             <span id="hud-round" class="pill pill-round">동 1국</span>
+            <span id="hud-wall" class="pill pill-wall">남은 패 70장</span>
             <span id="hud-rule-pill" class="pill pill-rule hidden"></span>
             <span id="hud-turn-banner" class="turn-banner">대기 중</span>
             <span id="hud-net-badge" class="pill pill-net hidden">🌐</span>
           </div>
           <div class="hud-controls">
+            <button id="btn-tile-nums" class="icon-btn" type="button" title="수패 우측 상단 숫자(1~9) 켜기/끄기">🔢 1~9</button>
             <button id="btn-augments" class="icon-btn" type="button" title="보유 증강 확인">✨ 증강</button>
             <button id="btn-rules" class="icon-btn" type="button" title="규칙 &amp; 단축키">❓</button>
             <button id="btn-mute" class="icon-btn" type="button" title="사운드 켜기/끄기">🔊</button>
@@ -174,7 +181,7 @@
                 <div class="hub-edge hub-left" id="hub-left"></div>
                 <div class="hub-core">
                   <div id="center-round-title" class="center-round">동 1국</div>
-                  <div id="center-wall-count" class="center-wall">×70</div>
+                  <div id="center-wall-count" class="center-wall">남은 70장</div>
                 </div>
                 <div class="hub-edge hub-right" id="hub-right"></div>
                 <div class="hub-edge hub-bot" id="hub-bot"></div>
@@ -327,7 +334,7 @@
             <button id="btn-gameover-home" class="secondary-btn" type="button">타이틀로</button>
           </div>
         </div>
-        <div class="version-tag" aria-label="게임 버전">v1.0.1</div>
+        <div class="version-tag" aria-label="게임 버전">v1.0.2</div>
       </section>
 
       <!-- Toast Notification -->
@@ -341,15 +348,15 @@
     }
   </script>
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-  <script src="constants.js?v=1.0.1"></script>
-  <script src="tiles.js?v=1.0.1"></script>
-  <script src="augments.js?v=1.0.1"></script>
-  <script src="hand.js?v=1.0.1"></script>
-  <script src="yaku.js?v=1.0.1"></script>
-  <script src="ai.js?v=1.0.1"></script>
-  <script src="net.js?v=1.0.1"></script>
-  <script src="audio.js?v=1.0.1"></script>
-  <script src="ui.js?v=1.0.1"></script>
-  <script src="game.js?v=1.0.1"></script>
+  <script src="constants.js?v=1.0.2"></script>
+  <script src="tiles.js?v=1.0.2"></script>
+  <script src="augments.js?v=1.0.2"></script>
+  <script src="hand.js?v=1.0.2"></script>
+  <script src="yaku.js?v=1.0.2"></script>
+  <script src="ai.js?v=1.0.2"></script>
+  <script src="net.js?v=1.0.2"></script>
+  <script src="audio.js?v=1.0.2"></script>
+  <script src="ui.js?v=1.0.2"></script>
+  <script src="game.js?v=1.0.2"></script>
 </body>
 </html>
