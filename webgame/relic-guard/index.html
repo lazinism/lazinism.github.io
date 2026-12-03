@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>RELIC GUARD — 로그라이크 진화 타워디펜스</title>
+  <link rel="stylesheet" href="style.css?v=1.0.0" />
+</head>
+<body>
+  <div id="app">
+    <div id="game-shell">
+
+      <!-- ==================== LOBBY SCREEN ==================== -->
+      <section id="screen-lobby" class="screen">
+        <a class="hub-back-link" href="../">← 게임 목록</a>
+        <div class="top-utility-bar">
+          <div class="stone-pill">💎 <strong id="lobby-stones">0</strong> 성석</div>
+          <div class="medal-pill">🎖️ <strong id="lobby-medals">0</strong> 훈장</div>
+          <button class="icon-btn btn-mute-sync" type="button" title="사운드 켜기/끄기" aria-label="사운드 토글">🔊</button>
+        </div>
+
+        <div class="lobby-card">
+          <div class="eyebrow">ROGUELIKE EVOLUTION TOWER DEFENSE</div>
+          <h1 class="game-title">RELIC <span>GUARD</span></h1>
+          <p class="subtitle">
+            3층 분기 탐험 · <strong>3합성 A/B 분기 진화</strong> · 9종 시너지 · 24종 유물<br />
+            18종 영웅을 수집하고 나만의 최강 수비 편대를 완성하세요!
+          </p>
+
+          <div class="lobby-stats-row lobby-stats-5">
+            <div class="stat-box">
+              <span>최고 기록</span>
+              <strong id="lobby-best-score">0</strong>
+            </div>
+            <div class="stat-box">
+              <span>영웅 수집</span>
+              <strong id="lobby-unlocked-count">6 / 18</strong>
+            </div>
+            <div class="stat-box">
+              <span>진화 도감</span>
+              <strong id="lobby-evo-count">0 / 36</strong>
+            </div>
+            <div class="stat-box">
+              <span>유물 도감</span>
+              <strong id="lobby-relic-count">0 / 24</strong>
+            </div>
+            <div class="stat-box">
+              <span>클리어 / 출격</span>
+              <strong id="lobby-clear-count">0 / 0회</strong>
+            </div>
+          </div>
+
+          <div class="lobby-actions">
+            <button id="btn-go-prep" class="primary-btn lg" type="button">⚔️ 탐험 출격하기</button>
+            <div class="lobby-sub-actions lobby-sub-4">
+              <button id="btn-go-gacha" class="secondary-btn" type="button">🌟 영웅 소환</button>
+              <button id="btn-go-training" class="secondary-btn" type="button">🎖️ 전술 훈련<br /><small>플레이 보상 (소폭)</small></button>
+              <button id="btn-go-codex" class="secondary-btn" type="button">📖 수집 도감<br /><small>수집 각성 (파격!)</small></button>
+              <button id="btn-open-save" class="secondary-btn" type="button">💾 세이브</button>
+            </div>
+          </div>
+
+          <div class="quick-guide">
+            <div><strong>합성 &amp; 진화</strong> 같은 영웅 3명 → ★2 A/B 분기 선택 → ★2 3명 → ★★★ 초각성!</div>
+            <div><strong>단축키</strong> Space/P 일시정지 · 1~4 배속(최대 4x) · E 준비된 스킬 발동 · Q 자동스킬 토글</div>
+          </div>
+        </div>
+
+        <div class="version-tag" data-version-tag>v1.0.0</div>
+      </section>
+
+      <!-- ==================== GACHA SCREEN ==================== -->
+      <section id="screen-gacha" class="screen hidden">
+        <header class="sub-header">
+          <button id="btn-gacha-back" class="ghost-btn" type="button">← 로비</button>
+          <h2>🌟 성석 영웅 소환</h2>
+          <div class="stone-pill">💎 <strong id="gacha-stones">0</strong></div>
+        </header>
+
+        <div class="gacha-body">
+          <div class="gacha-banner">
+            <div class="gacha-banner-info">
+              <div class="eyebrow">NO PAY-TO-WIN · PURE GAMEPLAY</div>
+              <h3>태초의 성물 수호자 소환</h3>
+              <p>R 68% · SR 25% · <strong>SSR 7%</strong> (10연차 시 SR 이상 1종 확정 · 중복 소환 시 영구 돌파 +6%)</p>
+              <div class="pity-pill">SSR 천장까지 <strong id="gacha-pity">30</strong>회</div>
+            </div>
+            <div class="gacha-btns">
+              <button id="btn-pull-1" class="secondary-btn" type="button">1회 소환<br /><small>💎 120 성석</small></button>
+              <button id="btn-pull-10" class="primary-btn" type="button">10연차 소환<br /><small>💎 1,000 성석</small></button>
+            </div>
+          </div>
+
+          <div id="gacha-results-wrap" class="gacha-results-wrap hidden">
+            <div class="gacha-results-head">
+              <strong>소환 결과</strong>
+              <button id="btn-gacha-reveal-all" class="ghost-btn sm" type="button">모두 확인</button>
+            </div>
+            <div id="gacha-results" class="gacha-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TRAINING SCREEN (PLAY REWARDS) ==================== -->
+      <section id="screen-training" class="screen hidden">
+        <header class="sub-header">
+          <button id="btn-training-back" class="ghost-btn" type="button">← 로비</button>
+          <h2>🎖️ 전술 훈련소 (플레이 보상)</h2>
+          <div class="medal-pill">🎖️ <strong id="training-medals">0</strong> 훈장</div>
+        </header>
+
+        <div class="codex-body">
+          <div class="progression-banner play-banner">
+            <div>
+              <strong>플레이 횟수 · 작전 시간 기반 소폭 강화</strong>
+              <p id="training-play-summary">누적 출격 0회 · 누적 작전 시간 0분 0초</p>
+            </div>
+            <span class="badge-tag subtle">점진적 훈련</span>
+          </div>
+
+          <div class="shop-section-title">영구 전술 훈련 (전술 훈장으로 소폭 강화)</div>
+          <div id="training-upgrades-grid" class="training-grid"></div>
+
+          <div class="shop-section-title">출격 횟수 &amp; 누적 시간 마일스톤 (자동 보상)</div>
+          <div id="training-milestones-grid" class="milestone-grid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== CODEX SCREEN ==================== -->
+      <section id="screen-codex" class="screen hidden">
+        <header class="sub-header">
+          <button id="btn-codex-back" class="ghost-btn" type="button">← 로비</button>
+          <h2>📖 수집 도감 &amp; 각성 특전</h2>
+          <div class="codex-summary" id="codex-bonus-badge">수집 각성 0 / 12</div>
+        </header>
+
+        <div class="codex-body">
+          <div class="progression-banner codex-banner">
+            <div>
+              <strong>타워 · 진화 · 유물 수집 기반 파격 특전</strong>
+              <p id="codex-perk-summary">수집 진행도에 따라 배치 상한 증가, 시작 유물 지급, 즉시 ★★ 출격 등 강력한 특전이 열립니다!</p>
+            </div>
+            <span class="badge-tag dramatic">파격적 각성</span>
+          </div>
+
+          <div id="codex-cat-tabs" class="filter-bar">
+            <button class="filter-chip active" data-codex-cat="units" type="button">🛡️ 타워 영웅 (18종)</button>
+            <button class="filter-chip" data-codex-cat="evos" type="button">⚡ 진화 루트 (36종)</button>
+            <button class="filter-chip" data-codex-cat="relics" type="button">🏺 유물 도감 (24종)</button>
+          </div>
+
+          <div id="codex-milestones" class="milestone-strip"></div>
+
+          <div id="codex-filters" class="filter-bar">
+            <button class="filter-chip active" data-filter="all" type="button">전체 (18)</button>
+            <button class="filter-chip" data-filter="owned" type="button">보유 중</button>
+            <button class="filter-chip" data-filter="SSR" type="button">SSR</button>
+            <button class="filter-chip" data-filter="SR" type="button">SR</button>
+            <button class="filter-chip" data-filter="R" type="button">R</button>
+          </div>
+          <div id="codex-grid" class="codex-grid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== PREP SCREEN (PICK 3 STARTERS) ==================== -->
+      <section id="screen-prep" class="screen hidden">
+        <header class="sub-header">
+          <button id="btn-prep-back" class="ghost-btn" type="button">← 로비</button>
+          <h2>⚔️ 스타팅 3인 편성</h2>
+          <button id="btn-start-run" class="primary-btn sm" type="button" disabled>탐험 시작 (0/3)</button>
+        </header>
+
+        <div class="prep-body">
+          <div class="prep-selected-bar">
+            <div class="prep-slots" id="prep-slots"></div>
+            <div class="prep-synergy-box">
+              <div class="box-title">예상 시작 시너지</div>
+              <div id="prep-synergies" class="synergy-chips"></div>
+            </div>
+          </div>
+          <div class="prep-controls-bar">
+            <div class="prep-roster-title">해금된 영웅 목록 (클릭하여 선택/해제)</div>
+            <div id="prep-sort-bar" class="filter-bar">
+              <button class="filter-chip active" data-prep-sort="rarity" type="button">희귀도순</button>
+              <button class="filter-chip" data-prep-sort="element" type="button">속성 시너지순</button>
+              <button class="filter-chip" data-prep-sort="role" type="button">역할군 시너지순</button>
+              <button class="filter-chip" data-prep-sort="lb" type="button">돌파순</button>
+              <button class="filter-chip" data-prep-sort="cost" type="button">코스트순</button>
+            </div>
+          </div>
+          <div id="prep-synergy-filter" class="filter-bar">
+            <button class="filter-chip active" data-prep-syn="all" type="button">전체 시너지</button>
+            <button class="filter-chip" data-prep-syn="fire" type="button">🔥 화염</button>
+            <button class="filter-chip" data-prep-syn="ice" type="button">❄️ 빙결</button>
+            <button class="filter-chip" data-prep-syn="lightning" type="button">⚡ 번개</button>
+            <button class="filter-chip" data-prep-syn="void" type="button">🌙 공허</button>
+            <button class="filter-chip" data-prep-syn="light" type="button">✨ 성광</button>
+            <button class="filter-chip" data-prep-syn="guardian" type="button">🛡️ 가디언</button>
+            <button class="filter-chip" data-prep-syn="sniper" type="button">🎯 스나이퍼</button>
+            <button class="filter-chip" data-prep-syn="caster" type="button">🔮 캐스터</button>
+            <button class="filter-chip" data-prep-syn="supporter" type="button">💫 서포터</button>
+          </div>
+          <div id="prep-synergy-desc" class="prep-synergy-desc hidden"></div>
+          <div id="prep-grid" class="prep-grid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== RUN SCREEN (MAP / BATTLE / SHOP / EVENT / REST) ==================== -->
+      <section id="screen-run" class="screen hidden">
+        <!-- Top Persistent Run Bar -->
+        <header id="run-hud">
+          <div class="run-hud-top">
+            <div class="run-stat floor-pill" id="hud-floor">1층 · 잿빛 성벽</div>
+            <div class="run-stat hp-pill">❤️ <strong id="hud-hp">12/15</strong> <span id="hud-shield" class="shield-txt"></span></div>
+            <div class="run-stat gold-pill">🪙 <strong id="hud-gold">40</strong></div>
+            <div class="run-stat stone-pill">💎 <strong id="hud-run-stones">0</strong></div>
+            <div class="run-hud-btns">
+              <button id="btn-open-squad" class="ghost-btn sm" type="button">👥 편대 (<span id="hud-squad-count">3</span>)</button>
+              <button class="icon-btn sm btn-mute-sync" type="button" title="사운드 토글">🔊</button>
+              <button id="btn-run-pause" class="icon-btn sm" type="button" title="일시정지 (P / Space)">⏸</button>
+            </div>
+          </div>
+          <div class="run-hud-strips">
+            <div id="run-synergies" class="synergy-strip" title="활성화된 시너지 (클릭 시 상세)"></div>
+            <div id="run-relics" class="relic-strip" title="보유 유물"></div>
+          </div>
+        </header>
+
+        <!-- Subview: Branching Map -->
+        <div id="subview-map" class="run-subview">
+          <div class="map-legend">
+            <span>⚔️ 일반</span>
+            <span>💀 엘리트(유물 확정)</span>
+            <span>🛒 상점</span>
+            <span>❓ 이벤트</span>
+            <span>⛺ 휴식</span>
+            <span>👑 보스</span>
+          </div>
+          <div id="map-scroll" class="map-scroll">
+            <div id="map-canvas-wrap" class="map-canvas-wrap">
+              <svg id="map-svg" class="map-svg"></svg>
+              <div id="map-nodes" class="map-nodes"></div>
+            </div>
+          </div>
+          <div id="map-hint" class="map-hint">빛나는 다음 탐험 노드를 선택하세요.</div>
+        </div>
+
+        <!-- Subview: Battle TD -->
+        <div id="subview-battle" class="run-subview hidden">
+          <div class="battle-topbar">
+            <div class="battle-meta">
+              <span class="wave-badge" id="battle-wave">WAVE 1/3</span>
+              <span class="dp-badge">⚡ DP <strong id="battle-dp">18</strong></span>
+              <span class="deploy-badge">배치 <strong id="battle-deploy">0/6</strong></span>
+            </div>
+            <div id="battle-boss-bar" class="boss-hp-wrap hidden">
+              <span id="battle-boss-name">BOSS</span>
+              <div class="boss-hp-track"><div id="battle-boss-fill"></div></div>
+            </div>
+            <div class="battle-controls">
+              <button id="btn-speed" class="ctrl-btn" type="button" title="배속 전환 (1 / 2 / 3 / 4)">1x</button>
+              <button id="btn-autoskill" class="ctrl-btn active" type="button" title="자동 스킬 토글 (Q)">자동스킬 ON</button>
+              <button id="btn-cast-all" class="ctrl-btn gold" type="button" title="준비된 스킬 발동 (E)">⚡ 일괄발동</button>
+            </div>
+          </div>
+
+          <div id="canvas-wrap" class="canvas-wrap">
+            <canvas id="battle-canvas" aria-label="전투 전장"></canvas>
+            <div id="battle-boss-warn" class="boss-warn-banner hidden">⚠ 강력한 보스가 출현했습니다! ⚠</div>
+            <div id="field-inspector" class="field-inspector hidden"></div>
+          </div>
+
+          <div id="battle-dock" class="battle-dock"></div>
+        </div>
+
+        <!-- Subview: Shop -->
+        <div id="subview-shop" class="run-subview hidden">
+          <div class="panel-card shop-card">
+            <div class="shop-head">
+              <div>
+                <h3>🛒 비밀 보급 상점</h3>
+                <p id="shop-discount-note">골드로 영웅을 영입하고 3합성 진화를 노리세요!</p>
+              </div>
+              <div class="shop-head-btns">
+                <button id="btn-shop-reroll" class="secondary-btn sm" type="button">🎲 리롤 (20G)</button>
+                <button id="btn-shop-heal" class="secondary-btn sm" type="button">❤️ 기지 수리 +3 (45G)</button>
+                <button id="btn-shop-leave" class="primary-btn sm" type="button">다음으로 →</button>
+              </div>
+            </div>
+            <div class="shop-section-title">영웅 모집 매대</div>
+            <div id="shop-units" class="shop-units-grid"></div>
+            <div class="shop-section-title">유물 진열대</div>
+            <div id="shop-relics" class="shop-relics-grid"></div>
+          </div>
+        </div>
+
+        <!-- Subview: Event -->
+        <div id="subview-event" class="run-subview hidden">
+          <div class="panel-card event-card">
+            <div id="event-icon" class="event-icon">❓</div>
+            <h3 id="event-title">미지의 조우</h3>
+            <p id="event-desc" class="event-desc"></p>
+            <div id="event-choices" class="event-choices"></div>
+            <div id="event-outcome" class="event-outcome hidden"></div>
+          </div>
+        </div>
+
+        <!-- Subview: Rest -->
+        <div id="subview-rest" class="run-subview hidden">
+          <div class="panel-card rest-card">
+            <div class="event-icon">⛺</div>
+            <h3>야영 휴식처</h3>
+            <p class="event-desc">잠시 숨을 고르며 방어 거점을 정비하거나 대원을 정예화할 수 있습니다.</p>
+            <div id="rest-choices" class="event-choices">
+              <button class="choice-btn" data-rest="heal" type="button">
+                <strong>❤️ 기지 방벽 수리</strong>
+                <span>기지 HP +4 회복 (초과 시 보호막 +2)</span>
+              </button>
+              <button class="choice-btn" data-rest="promote" type="button">
+                <strong>⬆️ 대원 긴급 승급 훈련</strong>
+                <span>보유 중인 ★1 영웅 1명을 즉시 ★★로 진화!</span>
+              </button>
+              <button class="choice-btn" data-rest="supply" type="button">
+                <strong>💎 보급품 정산</strong>
+                <span>골드 +28G &amp; 성석 +35 획득</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== RESULT SCREEN ==================== -->
+      <section id="screen-result" class="screen hidden">
+        <a class="hub-back-link" href="../">← 게임 목록</a>
+        <div class="lobby-card result-card">
+          <div id="result-badge" class="eyebrow">EXPEDITION COMPLETE</div>
+          <h2 id="result-title" class="game-title">탐험 <span>승리!</span></h2>
+          <p id="result-subtitle" class="subtitle"></p>
+
+          <div class="lobby-stats-row lobby-stats-5">
+            <div class="stat-box"><span>최종 점수</span><strong id="res-score">0</strong></div>
+            <div class="stat-box"><span>도달 / 처치</span><strong id="res-floor">1층</strong></div>
+            <div class="stat-box"><span>플레이 시간</span><strong id="res-time">0:00</strong></div>
+            <div class="stat-box"><span>획득 성석</span><strong id="res-stones">+0</strong></div>
+            <div class="stat-box"><span>전술 훈장</span><strong id="res-medals">+0</strong></div>
+          </div>
+
+          <div id="res-milestones" class="res-milestones hidden"></div>
+          <div id="res-best-banner" class="best-banner hidden">🏆 신기록 달성!</div>
+
+          <div class="lobby-actions">
+            <button id="btn-result-retry" class="primary-btn" type="button">🔄 다시 출격</button>
+            <button id="btn-result-lobby" class="secondary-btn" type="button">🏠 로비로</button>
+          </div>
+        </div>
+        <div class="version-tag" data-version-tag>v1.0.0</div>
+      </section>
+
+      <!-- ==================== MODALS ==================== -->
+      <div id="modal-backdrop" class="modal-backdrop hidden">
+        <!-- Squad Manager Modal -->
+        <div id="modal-squad" class="modal-box hidden">
+          <div class="modal-head">
+            <h3>👥 현재 스쿼드 &amp; 시너지</h3>
+            <button class="ghost-btn sm btn-close-modal" type="button">닫기</button>
+          </div>
+          <div id="modal-squad-synergies" class="synergy-detail-grid"></div>
+          <div class="modal-sub">보유 영웅 (<span id="modal-squad-cap"></span>) · 불필요한 ★1 영웅은 해산해 골드(+10G)로 전환할 수 있습니다.</div>
+          <div id="modal-squad-list" class="squad-manage-grid"></div>
+        </div>
+
+        <!-- Recruit 3-Choice Modal -->
+        <div id="modal-recruit" class="modal-box hidden">
+          <div class="modal-head">
+            <h3 id="recruit-modal-title">🎖️ 영웅 모집 (3택1)</h3>
+            <button id="btn-recruit-skip" class="ghost-btn sm" type="button">건너뛰기 (+12G)</button>
+          </div>
+          <div id="recruit-cards" class="choice-cards-3"></div>
+        </div>
+
+        <!-- Relic 3-Choice Modal -->
+        <div id="modal-relic" class="modal-box hidden">
+          <div class="modal-head">
+            <h3>🏺 고대 유물 선택 (3택1)</h3>
+          </div>
+          <div id="relic-cards" class="choice-cards-3"></div>
+        </div>
+
+        <!-- Evolution A/B Choice Modal -->
+        <div id="modal-evo" class="modal-box evo-modal hidden">
+          <div class="modal-head">
+            <h3>⚡ 3합성 분기 전직 — ★2 진화 선택!</h3>
+          </div>
+          <div id="evo-hero-banner" class="evo-hero-banner"></div>
+          <div id="evo-routes" class="evo-routes-grid"></div>
+        </div>
+
+        <!-- Awakened ★3 Celebration Modal -->
+        <div id="modal-awaken" class="modal-box awaken-modal hidden">
+          <div class="eyebrow">ULTIMATE AWAKENING</div>
+          <h3>🌟 ★★★ 초각성 달성!</h3>
+          <div id="awaken-content" class="awaken-content"></div>
+          <button id="btn-awaken-ok" class="primary-btn" type="button">전장에 투입!</button>
+        </div>
+
+        <!-- Codex Hero Detail Modal -->
+        <div id="modal-codex-detail" class="modal-box hidden">
+          <div class="modal-head">
+            <h3 id="codex-detail-title">영웅 정보</h3>
+            <button class="ghost-btn sm btn-close-modal" type="button">닫기</button>
+          </div>
+          <div id="codex-detail-body"></div>
+        </div>
+
+        <!-- Synergy / Relic Info Modal -->
+        <div id="modal-info" class="modal-box hidden">
+          <div class="modal-head">
+            <h3 id="info-modal-title">상세 정보</h3>
+            <button class="ghost-btn sm btn-close-modal" type="button">닫기</button>
+          </div>
+          <div id="info-modal-body" class="info-modal-body"></div>
+        </div>
+
+        <!-- Save Backup Modal -->
+        <div id="modal-save" class="modal-box hidden">
+          <div class="modal-head">
+            <h3>💾 세이브 코드 백업 / 불러오기</h3>
+            <button class="ghost-btn sm btn-close-modal" type="button">닫기</button>
+          </div>
+          <p class="modal-sub">현재 성석, 해금 영웅, 돌파, 도감, 최고 기록을 문자열 코드로 복사하거나 불러올 수 있습니다.</p>
+          <textarea id="save-code-area" class="save-textarea" rows="4" placeholder="여기에 세이브 코드를 붙여넣거나 내보내기를 누르세요."></textarea>
+          <div id="save-msg" class="save-msg"></div>
+          <div class="save-modal-btns">
+            <button id="btn-save-export" class="secondary-btn sm" type="button">📤 내보내기 &amp; 복사</button>
+            <button id="btn-save-import" class="primary-btn sm" type="button">📥 코드 불러오기</button>
+          </div>
+        </div>
+
+        <!-- Pause Modal -->
+        <div id="modal-pause" class="modal-box pause-modal hidden">
+          <h3>⏸ 일시정지</h3>
+          <p class="modal-sub">창 전환 시 자동으로 일시정지됩니다.</p>
+          <div class="pause-btns">
+            <button id="btn-pause-resume" class="primary-btn" type="button">▶ 계속하기</button>
+            <button class="secondary-btn btn-mute-sync" type="button">🔊 사운드 토글</button>
+            <button id="btn-pause-abandon" class="danger-btn" type="button">🏳️ 탐험 포기 (정산)</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="toast" class="toast hidden"></div>
+    </div>
+  </div>
+
+  <script src="constants.js?v=1.0.0"></script>
+  <script src="synergies.js?v=1.0.0"></script>
+  <script src="units.js?v=1.0.0"></script>
+  <script src="relics.js?v=1.0.0"></script>
+  <script src="maps.js?v=1.0.0"></script>
+  <script src="save.js?v=1.0.0"></script>
+  <script src="audio.js?v=1.0.0"></script>
+  <script src="battle.js?v=1.0.0"></script>
+  <script src="renderer.js?v=1.0.0"></script>
+  <script src="ui.js?v=1.0.0"></script>
+  <script src="game.js?v=1.0.0"></script>
+</body>
+</html>
