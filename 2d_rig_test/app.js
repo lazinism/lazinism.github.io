@@ -1,35 +1,40 @@
 import { WebGLRigEngine } from './webgl-rig.js';
 
-const DEFAULT_LAYERS = [
-  { file: './1.png', name: '뒷머리 (Back Hair)', role: 'head_hair_back', z: 10, depth: -0.55, physics: 1.1 },
-  { file: './2.png', name: '전신 소체 (Base Body)', role: 'full_body', z: 20, depth: 0.0, physics: 0.4 },
-  { file: './3.png', name: '메이드 원피스 (Dress)', role: 'clothing_dress', z: 30, depth: 0.18, physics: 0.9 },
-  { file: './4.png', name: '에이프런 & 커프스', role: 'clothing_apron', z: 40, depth: 0.30, physics: 0.85 },
-  { file: './5.png', name: '앞머리 / 옆머리', role: 'head_hair_front', z: 50, depth: 0.55, physics: 1.0 },
-  { file: './6.png', name: '메이드 카츄샤', role: 'head_accessory', z: 60, depth: 0.70, physics: 0.55 },
-];
-
 const ROLE_LABELS = {
   head_accessory: '머리장식',
   head_hair_front: '앞머리',
+  head_hair_side: '옆머리',
   head_hair_back: '뒷머리',
-  face_base: '얼굴',
-  eye_l: '왼눈',
-  eye_r: '오른눈',
+  head_ears: '귀',
+  face_base: '민얼굴',
+  eye_sclera: '흰자(마스크)',
+  eye_iris: '홍채',
+  eye_highlight: '하이라이트',
+  eye_lash_upper: '윗속눈썹',
+  eye_lash_lower: '아래속눈썹',
   eyebrow: '눈썹',
+  nose: '코',
   mouth: '입',
-  full_body: '소체',
+  neck: '목',
+  body_torso: '바디',
   clothing_dress: '원피스',
   clothing_apron: '앞치마',
+  back_ribbon: '뒷리본',
+  arm_upper: '상완',
+  arm_forearm: '전완',
+  arm_hand: '손',
+  leg_thigh: '허벅지',
+  leg_calf: '종아리',
+  leg_foot: '발',
   custom: '커스텀',
 };
 
 const EXPRESSIONS = {
-  neutral: { eyeL: 1.0, eyeR: 1.0, mouthY: 0.0, cheek: 0.15, angleZ: 0 },
-  happy:   { eyeL: 0.45, eyeR: 0.45, mouthY: 0.55, cheek: 0.48, angleZ: 4 },
-  shy:     { eyeL: 0.75, eyeR: 0.75, mouthY: 0.12, cheek: 0.92, angleZ: -8 },
-  wink:    { eyeL: 1.0, eyeR: 0.06, mouthY: 0.30, cheek: 0.38, angleZ: 7 },
-  sleepy:  { eyeL: 0.28, eyeR: 0.28, mouthY: 0.15, cheek: 0.20, angleZ: -5 },
+  neutral: { eyeL: 1.0,  eyeR: 1.0,  browY: 0.0,  mouthY: 0.0,  cheek: 0.18, angleZ: 0 },
+  happy:   { eyeL: 0.15, eyeR: 0.15, browY: 0.65, mouthY: 0.70, cheek: 0.55, angleZ: 4 },
+  shy:     { eyeL: 0.72, eyeR: 0.72, browY: -0.45, mouthY: 0.15, cheek: 0.95, angleZ: -7 },
+  wink:    { eyeL: 1.0,  eyeR: 0.03, browY: 0.35, mouthY: 0.45, cheek: 0.42, angleZ: 6 },
+  sleepy:  { eyeL: 0.30, eyeR: 0.30, browY: -0.55, mouthY: 0.25, cheek: 0.22, angleZ: -5 },
 };
 
 const state = {
@@ -48,7 +53,6 @@ const state = {
   manualOverrideUntil: 0,
 };
 
-// Manual base parameter values (sliders write here)
 const baseParams = {
   angleX: 0,
   angleY: 0,
@@ -57,8 +61,9 @@ const baseParams = {
   eyeR: 1,
   eyeballX: 0,
   eyeballY: 0,
+  browY: 0,
   mouthY: 0,
-  cheek: 0.15,
+  cheek: 0.18,
   bodyX: 0,
   bodyZ: 0,
   breath: 0.5,
@@ -66,15 +71,13 @@ const baseParams = {
   physicsGain: 1.0,
 };
 
-// Smoothly interpolated expression targets
-const exprTarget = { eyeL: 1, eyeR: 1, mouthY: 0, cheek: 0.15, angleZ: 0 };
-const exprCurrent = { eyeL: 1, eyeR: 1, mouthY: 0, cheek: 0.15, angleZ: 0 };
+const exprTarget = { eyeL: 1, eyeR: 1, browY: 0, mouthY: 0, cheek: 0.18, angleZ: 0 };
+const exprCurrent = { eyeL: 1, eyeR: 1, browY: 0, mouthY: 0, cheek: 0.18, angleZ: 0 };
 
-// Blink state machine
 const blink = {
   timer: 2.2,
   phase: 0,
-  duration: 0.17,
+  duration: 0.16,
 };
 
 const canvas = document.getElementById('rig-canvas');
@@ -101,30 +104,41 @@ function loadImage(src) {
 
 async function loadDefaultCharacter() {
   loadingOverlay.classList.remove('hidden');
-  loadingText.textContent = `파츠 로딩 중... (0/${DEFAULT_LAYERS.length})`;
+  loadingText.textContent = '매니페스트 불러오는 중...';
   engine.clearLayers();
   engine.selectedLayerId = null;
 
   try {
+    const res = await fetch('./parts/manifest.json?v=2');
+    if (!res.ok) throw new Error('manifest.json HTTP ' + res.status);
+    const manifest = await res.json();
+
+    engine.artWidth = manifest.artWidth || 1662;
+    engine.artHeight = manifest.artHeight || 2496;
+    const parts = manifest.parts || [];
+
     let loaded = 0;
+    loadingText.textContent = `25개 파츠 로딩 중... (0/${parts.length})`;
+
     const imgs = await Promise.all(
-      DEFAULT_LAYERS.map((d) =>
-        loadImage(d.file).then((img) => {
+      parts.map((part) =>
+        loadImage(part.file + '?v=2').then((img) => {
           loaded++;
-          loadingText.textContent = `파츠 로딩 중... (${loaded}/${DEFAULT_LAYERS.length})`;
+          loadingText.textContent = `25개 파츠 로딩 중... (${loaded}/${parts.length})`;
           return img;
         })
       )
     );
-    loadingText.textContent = '2D 메시 생성 중...';
-    for (let i = 0; i < DEFAULT_LAYERS.length; i++) {
-      await engine.addLayerFromImage(imgs[i], DEFAULT_LAYERS[i]);
+
+    loadingText.textContent = 'WebGL2 2D 메시 생성 중...';
+    for (let i = 0; i < parts.length; i++) {
+      await engine.addLayerFromImage(imgs[i], parts[i]);
     }
     updateViewportMeta();
     renderLayerList();
   } catch (err) {
-    console.error('Failed to load default layers:', err);
-    loadingText.textContent = '이미지 로드 실패 (새로고침 해주세요)';
+    console.error('Failed to load parts manifest:', err);
+    loadingText.textContent = '파츠 로드 실패 (새로고침 해주세요)';
     return;
   } finally {
     loadingOverlay.classList.add('hidden');
@@ -133,7 +147,7 @@ async function loadDefaultCharacter() {
 
 function updateViewportMeta() {
   const pct = Math.round(engine.zoom * 100);
-  viewportMeta.textContent = `ARTBOARD · ${engine.artWidth}×${engine.artHeight} · ZOOM ${pct}%`;
+  viewportMeta.textContent = `ARTBOARD · ${engine.artWidth}×${engine.artHeight} · ${engine.layers.length} PARTS · ZOOM ${pct}%`;
 }
 
 // --- Mobile Drawers ---
@@ -296,26 +310,13 @@ async function handleFiles(files) {
       const url = URL.createObjectURL(file);
       const img = await loadImage(url);
       URL.revokeObjectURL(url);
-      maxZ += 10;
-      const lower = file.name.toLowerCase();
-      let role = 'custom';
-      let depth = 0.2;
-      if (lower.includes('back') || lower.includes('뒤')) { role = 'head_hair_back'; depth = -0.5; }
-      else if (lower.includes('front') || lower.includes('앞머리') || lower.includes('hair')) { role = 'head_hair_front'; depth = 0.55; }
-      else if (lower.includes('body') || lower.includes('소체')) { role = 'full_body'; depth = 0.0; }
-      else if (lower.includes('dress') || lower.includes('skirt') || lower.includes('옷')) { role = 'clothing_dress'; depth = 0.2; }
-      else if (lower.includes('apron') || lower.includes('앞치마')) { role = 'clothing_apron'; depth = 0.3; }
-      else if (lower.includes('headband') || lower.includes('hat') || lower.includes('카츄샤')) { role = 'head_accessory'; depth = 0.7; }
-      else if (lower.includes('eye_l')) { role = 'eye_l'; depth = 0.35; }
-      else if (lower.includes('eye_r')) { role = 'eye_r'; depth = 0.35; }
-      else if (lower.includes('mouth') || lower.includes('입')) { role = 'mouth'; depth = 0.35; }
-
+      maxZ += 2;
       await engine.addLayerFromImage(img, {
         name: file.name.replace(/\.[^.]+$/, ''),
-        role,
+        role: 'custom',
         z: Math.min(100, maxZ),
-        depth,
-        physics: 0.7,
+        depth: 0.2,
+        physics: 0.6,
       });
     }
     updateViewportMeta();
@@ -361,7 +362,7 @@ bindToggle('btn-breath', 'autoBreath');
 bindToggle('btn-physics', 'physics');
 bindToggle('btn-mesh', 'showMesh', (v) => { engine.showMesh = v; });
 
-// Background swatches (sync desktop + mobile)
+// Background swatches
 const viewportWrap = document.getElementById('viewport-wrap');
 document.querySelectorAll('.bg-swatch').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -482,9 +483,8 @@ document.querySelectorAll('[data-motion]').forEach((btn) => {
 function updateLookFromClient(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
-  // Use face height (~28% from top of viewport) as natural vertical center
   const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
-  const ny = ((clientY - rect.top) / rect.height - 0.30) * 2.2;
+  const ny = ((clientY - rect.top) / rect.height - 0.28) * 2.2;
   state.lookNorm.x = Math.max(-1.2, Math.min(1.2, nx));
   state.lookNorm.y = Math.max(-1.2, Math.min(1.2, ny));
 }
@@ -500,7 +500,7 @@ function hideTouchIndicator() {
   touchIndicator.classList.remove('active');
 }
 
-// --- Desktop Mouse Events ---
+// Desktop Mouse
 let isMousePanning = false;
 let mousePanStart = { x: 0, y: 0, ox: 0, oy: 0 };
 
@@ -533,11 +533,11 @@ window.addEventListener('mouseup', () => {
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   const factor = e.deltaY < 0 ? 1.09 : 0.91;
-  engine.zoom = Math.max(0.4, Math.min(3.0, engine.zoom * factor));
+  engine.zoom = Math.max(0.4, Math.min(3.5, engine.zoom * factor));
   updateViewportMeta();
 }, { passive: false });
 
-// --- Mobile Touch Events (1-finger gaze tracking + tap bounce, 2-finger pinch zoom & pan) ---
+// Mobile Touch (1-finger gaze tracking + tap bounce, 2-finger pinch & pan)
 let touchStartInfo = null;
 let pinchStart = null;
 
@@ -593,7 +593,7 @@ canvas.addEventListener('touchmove', (e) => {
   } else if (e.touches.length === 2 && pinchStart) {
     const { dist, cx, cy } = getTouchDistAndCenter(e.touches[0], e.touches[1]);
     const ratio = dist / pinchStart.dist;
-    engine.zoom = Math.max(0.4, Math.min(3.0, pinchStart.zoom * ratio));
+    engine.zoom = Math.max(0.4, Math.min(3.5, pinchStart.zoom * ratio));
     engine.pan.x = pinchStart.ox + (cx - pinchStart.cx);
     engine.pan.y = pinchStart.oy + (cy - pinchStart.cy);
     updateViewportMeta();
@@ -633,7 +633,6 @@ function tick(now) {
   const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) * 0.001));
   lastTs = now;
 
-  // FPS meter
   fpsAcc += dt;
   fpsFrames++;
   if (fpsAcc >= 0.4) {
@@ -647,7 +646,7 @@ function tick(now) {
   // 1. Auto Breath
   let breathVal = baseParams.breath;
   if (state.autoBreath) {
-    breathVal = 0.5 + Math.sin(t * 1.9) * 0.48;
+    breathVal = 0.5 + Math.sin(t * 1.85) * 0.48;
   }
 
   // 2. Auto Blink
@@ -666,7 +665,7 @@ function tick(now) {
         blinkMul = 1.0;
       } else {
         const s = Math.sin(blink.phase * Math.PI);
-        blinkMul = 1.0 - s * 0.94;
+        blinkMul = 1.0 - s * 0.97;
       }
     }
   }
@@ -678,7 +677,6 @@ function tick(now) {
   }
 
   // 4. PC Mouse / Mobile Touch gaze tracking
-  // On touch devices, gently return to center 1.4s after releasing finger
   if (state.lastInputType === 'touch' && !state.isTouchActive && now - state.lastTouchEnd > 1400) {
     const returnK = 1 - Math.exp(-dt * 2.2);
     state.lookNorm.x += (0 - state.lookNorm.x) * returnK;
@@ -686,13 +684,13 @@ function tick(now) {
   }
 
   const trackActive = state.trackMouse && now > state.manualOverrideUntil;
-  const targetAx = trackActive ? state.lookNorm.x * 24 : 0;
-  const targetAy = trackActive ? state.lookNorm.y * 18 : 0;
-  const targetBx = trackActive ? state.lookNorm.x * 10 : 0;
+  const targetAx = trackActive ? state.lookNorm.x * 22 : 0;
+  const targetAy = trackActive ? state.lookNorm.y * 16 : 0;
+  const targetBx = trackActive ? state.lookNorm.x * 8 : 0;
   const targetEx = trackActive ? state.lookNorm.x * 0.95 : 0;
-  const targetEy = trackActive ? state.lookNorm.y * 0.75 : 0;
+  const targetEy = trackActive ? state.lookNorm.y * 0.80 : 0;
 
-  const tk = 1 - Math.exp(-dt * (state.isTouchActive ? 12.0 : 8.0));
+  const tk = 1 - Math.exp(-dt * (state.isTouchActive ? 13.0 : 8.5));
   smoothTrack.ax += (targetAx - smoothTrack.ax) * tk;
   smoothTrack.ay += (targetAy - smoothTrack.ay) * tk;
   smoothTrack.bx += (targetBx - smoothTrack.bx) * tk;
@@ -704,24 +702,24 @@ function tick(now) {
   if (state.activeMotion) {
     const mt = t - state.motionStartTime;
     if (state.activeMotion === 'nod') {
-      mAy = Math.sin(mt * 5.2) * 16;
+      mAy = Math.sin(mt * 5.0) * 15;
       mAx = Math.sin(mt * 1.4) * 4;
     } else if (state.activeMotion === 'tilt') {
-      mAz = Math.sin(mt * 2.2) * 16;
-      mAx = Math.sin(mt * 2.2) * 8;
-      mBz = Math.sin(mt * 2.2) * 4;
+      mAz = Math.sin(mt * 2.1) * 15;
+      mAx = Math.sin(mt * 2.1) * 7;
+      mBz = Math.sin(mt * 2.1) * 3.5;
     } else if (state.activeMotion === 'breeze') {
       mWind = 0.72;
-      mAz = Math.sin(mt * 1.8) * 5;
-      mBz = Math.sin(mt * 1.3) * 3;
+      mAz = Math.sin(mt * 1.8) * 4.5;
+      mBz = Math.sin(mt * 1.3) * 2.5;
     } else if (state.activeMotion === 'sway') {
-      mBx = Math.sin(mt * 2.0) * 18;
-      mBz = Math.sin(mt * 2.0) * 8;
-      mAz = -Math.sin(mt * 2.0 - 0.5) * 10;
-      mAx = Math.sin(mt * 2.0) * 10;
+      mBx = Math.sin(mt * 2.0) * 15;
+      mBz = Math.sin(mt * 2.0) * 6.5;
+      mAz = -Math.sin(mt * 2.0 - 0.5) * 9;
+      mAx = Math.sin(mt * 2.0) * 8;
     } else if (state.activeMotion === 'bounce') {
-      mAz = Math.sin(mt * 4.5) * 8;
-      mAy = -Math.abs(Math.sin(mt * 4.5)) * 10;
+      mAz = Math.sin(mt * 4.4) * 7;
+      mAy = -Math.abs(Math.sin(mt * 4.4)) * 9;
       if (Math.floor(mt * 2.1) !== Math.floor((mt - dt) * 2.1)) {
         engine.triggerBounce(1.1);
       }
@@ -737,8 +735,9 @@ function tick(now) {
   p.eyeR = Math.max(0, Math.min(1, exprCurrent.eyeR * blinkMul));
   p.eyeballX = Math.max(-1, Math.min(1, baseParams.eyeballX + smoothTrack.ex));
   p.eyeballY = Math.max(-1, Math.min(1, baseParams.eyeballY + smoothTrack.ey));
-  p.mouthY = exprCurrent.mouthY;
-  p.cheek = exprCurrent.cheek;
+  p.browY = Math.max(-1, Math.min(1, exprCurrent.browY));
+  p.mouthY = Math.max(0, Math.min(1, exprCurrent.mouthY));
+  p.cheek = Math.max(0, Math.min(1, exprCurrent.cheek));
   p.bodyX = Math.max(-30, Math.min(30, baseParams.bodyX + smoothTrack.bx + mBx));
   p.bodyZ = Math.max(-20, Math.min(20, baseParams.bodyZ + mBz));
   p.breath = breathVal;
@@ -751,7 +750,6 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 
-// Start
 loadDefaultCharacter().then(() => {
   requestAnimationFrame(tick);
 });

@@ -95,16 +95,30 @@
             <label>파츠 역할</label>
             <select id="edit-layer-role">
               <option value="head_accessory">머리 장식 (카츄샤/리본)</option>
-              <option value="head_hair_front">앞머리 / 옆머리</option>
-              <option value="head_hair_back">뒷머리</option>
-              <option value="face_base">얼굴 베이스</option>
-              <option value="eye_l">왼눈</option>
-              <option value="eye_r">오른눈</option>
+              <option value="head_hair_front">앞머리 (Front Bangs)</option>
+              <option value="head_hair_side">옆머리 (Side Hair)</option>
+              <option value="head_hair_back">뒷머리 (Back Hair)</option>
+              <option value="head_ears">귀 (Ears)</option>
+              <option value="face_base">민얼굴 베이스 (Face)</option>
+              <option value="eye_sclera">눈 흰자 (클리핑 마스크)</option>
+              <option value="eye_iris">홍채 / 눈동자</option>
+              <option value="eye_highlight">눈 하이라이트</option>
+              <option value="eye_lash_upper">윗 속눈썹</option>
+              <option value="eye_lash_lower">아래 속눈썹</option>
               <option value="eyebrow">눈썹</option>
+              <option value="nose">코</option>
               <option value="mouth">입</option>
-              <option value="full_body">전신 소체 (머리+몸 통합)</option>
-              <option value="clothing_dress">의상 / 원피스 (치마 물리)</option>
-              <option value="clothing_apron">앞치마 / 겉옷 / 장식</option>
+              <option value="neck">목</option>
+              <option value="body_torso">코어 바디 (Torso)</option>
+              <option value="clothing_dress">원피스 / 치마</option>
+              <option value="clothing_apron">앞치마 / 겉옷</option>
+              <option value="back_ribbon">등 뒤 리본</option>
+              <option value="arm_upper">상완 / 퍼프소매</option>
+              <option value="arm_forearm">전완 / 커프스</option>
+              <option value="arm_hand">양 손</option>
+              <option value="leg_thigh">허벅지</option>
+              <option value="leg_calf">종아리</option>
+              <option value="leg_foot">발 / 신발</option>
               <option value="custom">일반 레이어</option>
             </select>
           </div>
@@ -239,6 +253,10 @@
             </div>
             <div class="param-item" data-param="eyeballY" data-min="-1" data-max="1" data-step="0.05" data-default="0">
               <div class="param-top"><span>시선 상하 <small>EyeballY</small></span><span class="val">0.00</span></div>
+              <input type="range" min="-1" max="1" step="0.05" value="0" />
+            </div>
+            <div class="param-item" data-param="browY" data-min="-1" data-max="1" data-step="0.05" data-default="0">
+              <div class="param-top"><span>눈썹 감정 <small>BrowY</small></span><span class="val">0.00</span></div>
               <input type="range" min="-1" max="1" step="0.05" value="0" />
             </div>
             <div class="param-item" data-param="mouthY" data-min="0" data-max="1" data-step="0.02" data-default="0">

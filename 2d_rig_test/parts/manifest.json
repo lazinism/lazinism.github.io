@@ -1,0 +1,506 @@
+﻿{
+    "artWidth":  1662,
+    "artHeight":  2496,
+    "parts":  [
+                  {
+                      "id":  "back_hair",
+                      "file":  "./parts/back_hair.png",
+                      "name":  "뒷머리 (Back Hair)",
+                      "role":  "head_hair_back",
+                      "z":  5,
+                      "depth":  -0.42,
+                      "physics":  1.05,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.365824,
+                                   "v0":  0.044071,
+                                   "u1":  0.643201,
+                                   "v1":  0.241587
+                               },
+                      "pixelSize":  [
+                                        461,
+                                        493
+                                    ]
+                  },
+                  {
+                      "id":  "back_ribbon",
+                      "file":  "./parts/back_ribbon.png",
+                      "name":  "등 뒤 리본 (Back Ribbon)",
+                      "role":  "back_ribbon",
+                      "z":  10,
+                      "depth":  -0.22,
+                      "physics":  0.95,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.352587,
+                                   "v0":  0.36859,
+                                   "u1":  0.652828,
+                                   "v1":  0.55649
+                               },
+                      "pixelSize":  [
+                                        499,
+                                        469
+                                    ]
+                  },
+                  {
+                      "id":  "thighs",
+                      "file":  "./parts/thighs.png",
+                      "name":  "허벅지 (Thighs)",
+                      "role":  "leg_thigh",
+                      "z":  15,
+                      "depth":  -0.04,
+                      "physics":  0.1,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.358604,
+                                   "v0":  0.457532,
+                                   "u1":  0.650421,
+                                   "v1":  0.760817
+                               },
+                      "pixelSize":  [
+                                        485,
+                                        757
+                                    ]
+                  },
+                  {
+                      "id":  "calves",
+                      "file":  "./parts/calves.png",
+                      "name":  "종아리 (Calves)",
+                      "role":  "leg_calf",
+                      "z":  18,
+                      "depth":  -0.02,
+                      "physics":  0.05,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.358604,
+                                   "v0":  0.645032,
+                                   "u1":  0.655235,
+                                   "v1":  0.930689
+                               },
+                      "pixelSize":  [
+                                        493,
+                                        713
+                                    ]
+                  },
+                  {
+                      "id":  "feet",
+                      "file":  "./parts/feet.png",
+                      "name":  "발 / 신발 (Feet)",
+                      "role":  "leg_foot",
+                      "z":  20,
+                      "depth":  0,
+                      "physics":  0,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.361011,
+                                   "v0":  0.883814,
+                                   "u1":  0.656438,
+                                   "v1":  0.989183
+                               },
+                      "pixelSize":  [
+                                        491,
+                                        263
+                                    ]
+                  },
+                  {
+                      "id":  "arm_upper",
+                      "file":  "./parts/arm_upper.png",
+                      "name":  "상완 / 퍼프소매",
+                      "role":  "arm_upper",
+                      "z":  24,
+                      "depth":  -0.05,
+                      "physics":  0.65,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.276775,
+                                   "v0":  0.229167,
+                                   "u1":  0.73586,
+                                   "v1":  0.383013
+                               },
+                      "pixelSize":  [
+                                        763,
+                                        384
+                                    ]
+                  },
+                  {
+                      "id":  "arm_forearm",
+                      "file":  "./parts/arm_forearm.png",
+                      "name":  "전완 / 커프스",
+                      "role":  "arm_forearm",
+                      "z":  26,
+                      "depth":  -0.02,
+                      "physics":  0.8,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.197353,
+                                   "v0":  0.340545,
+                                   "u1":  0.814079,
+                                   "v1":  0.485978
+                               },
+                      "pixelSize":  [
+                                        1025,
+                                        363
+                                    ]
+                  },
+                  {
+                      "id":  "arm_hand",
+                      "file":  "./parts/arm_hand.png",
+                      "name":  "양 손 (Hands)",
+                      "role":  "arm_hand",
+                      "z":  28,
+                      "depth":  0,
+                      "physics":  0.9,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.135981,
+                                   "v0":  0.442308,
+                                   "u1":  0.874248,
+                                   "v1":  0.532452
+                               },
+                      "pixelSize":  [
+                                        1227,
+                                        225
+                                    ]
+                  },
+                  {
+                      "id":  "torso",
+                      "file":  "./parts/torso.png",
+                      "name":  "코어 바디 (Torso)",
+                      "role":  "body_torso",
+                      "z":  30,
+                      "depth":  0,
+                      "physics":  0.15,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.34657,
+                                   "v0":  0.197917,
+                                   "u1":  0.664862,
+                                   "v1":  0.573317
+                               },
+                      "pixelSize":  [
+                                        529,
+                                        937
+                                    ]
+                  },
+                  {
+                      "id":  "dress",
+                      "file":  "./parts/dress.png",
+                      "name":  "메이드 원피스",
+                      "role":  "clothing_dress",
+                      "z":  34,
+                      "depth":  0.07,
+                      "physics":  0.85,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.227437,
+                                   "v0":  0.205128,
+                                   "u1":  0.782792,
+                                   "v1":  0.671875
+                               },
+                      "pixelSize":  [
+                                        923,
+                                        1165
+                                    ]
+                  },
+                  {
+                      "id":  "apron",
+                      "file":  "./parts/apron.png",
+                      "name":  "앞치마 (Apron)",
+                      "role":  "clothing_apron",
+                      "z":  36,
+                      "depth":  0.13,
+                      "physics":  0.95,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.33213,
+                                   "v0":  0.209135,
+                                   "u1":  0.682912,
+                                   "v1":  0.610176
+                               },
+                      "pixelSize":  [
+                                        583,
+                                        1001
+                                    ]
+                  },
+                  {
+                      "id":  "neck",
+                      "file":  "./parts/neck.png",
+                      "name":  "목 (Neck)",
+                      "role":  "neck",
+                      "z":  40,
+                      "depth":  -0.05,
+                      "physics":  0,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.430806,
+                                   "v0":  0.177885,
+                                   "u1":  0.578219,
+                                   "v1":  0.279247
+                               },
+                      "pixelSize":  [
+                                        245,
+                                        253
+                                    ]
+                  },
+                  {
+                      "id":  "ears",
+                      "file":  "./parts/ears.png",
+                      "name":  "양 귀 (Ears)",
+                      "role":  "head_ears",
+                      "z":  44,
+                      "depth":  -0.2,
+                      "physics":  0,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.409146,
+                                   "v0":  0.144231,
+                                   "u1":  0.60349,
+                                   "v1":  0.184696
+                               },
+                      "pixelSize":  [
+                                        323,
+                                        101
+                                    ]
+                  },
+                  {
+                      "id":  "face_base",
+                      "file":  "./parts/face_base.png",
+                      "name":  "민얼굴 베이스 (Face)",
+                      "role":  "face_base",
+                      "z":  50,
+                      "depth":  0,
+                      "physics":  0,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.415162,
+                                   "v0":  0.059295,
+                                   "u1":  0.595066,
+                                   "v1":  0.211939
+                               },
+                      "pixelSize":  [
+                                        299,
+                                        381
+                                    ]
+                  },
+                  {
+                      "id":  "eye_sclera",
+                      "file":  "./parts/eye_sclera.png",
+                      "name":  "눈 흰자 (Sclera)",
+                      "role":  "eye_sclera",
+                      "z":  55,
+                      "depth":  0.22,
+                      "physics":  0,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.43923,
+                                   "v0":  0.137821,
+                                   "u1":  0.572202,
+                                   "v1":  0.164663
+                               },
+                      "pixelSize":  [
+                                        221,
+                                        67
+                                    ]
+                  },
+                  {
+                      "id":  "eye_iris",
+                      "file":  "./parts/eye_iris.png",
+                      "name":  "원형 홍채 (Iris)",
+                      "role":  "eye_iris",
+                      "z":  58,
+                      "depth":  0.25,
+                      "physics":  0.25,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.447653,
+                                   "v0":  0.136218,
+                                   "u1":  0.563779,
+                                   "v1":  0.163862
+                               },
+                      "pixelSize":  [
+                                        193,
+                                        69
+                                    ]
+                  },
+                  {
+                      "id":  "eye_hl",
+                      "file":  "./parts/eye_hl.png",
+                      "name":  "눈 하이라이트",
+                      "role":  "eye_highlight",
+                      "z":  60,
+                      "depth":  0.29,
+                      "physics":  0.45,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.444043,
+                                   "v0":  0.139423,
+                                   "u1":  0.563779,
+                                   "v1":  0.161458
+                               },
+                      "pixelSize":  [
+                                        199,
+                                        55
+                                    ]
+                  },
+                  {
+                      "id":  "eye_lash_lo",
+                      "file":  "./parts/eye_lash_lo.png",
+                      "name":  "아래 속눈썹",
+                      "role":  "eye_lash_lower",
+                      "z":  62,
+                      "depth":  0.24,
+                      "physics":  0,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.43562,
+                                   "v0":  0.147436,
+                                   "u1":  0.577016,
+                                   "v1":  0.164663
+                               },
+                      "pixelSize":  [
+                                        235,
+                                        43
+                                    ]
+                  },
+                  {
+                      "id":  "eye_lash_hi",
+                      "file":  "./parts/eye_lash_hi.png",
+                      "name":  "윗 속눈썹",
+                      "role":  "eye_lash_upper",
+                      "z":  65,
+                      "depth":  0.28,
+                      "physics":  0,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.429603,
+                                   "v0":  0.133013,
+                                   "u1":  0.584236,
+                                   "v1":  0.160657
+                               },
+                      "pixelSize":  [
+                                        257,
+                                        69
+                                    ]
+                  },
+                  {
+                      "id":  "eyebrow",
+                      "file":  "./parts/eyebrow.png",
+                      "name":  "눈썹 (Eyebrows)",
+                      "role":  "eyebrow",
+                      "z":  68,
+                      "depth":  0.3,
+                      "physics":  0.1,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.430806,
+                                   "v0":  0.116186,
+                                   "u1":  0.579422,
+                                   "v1":  0.132612
+                               },
+                      "pixelSize":  [
+                                        247,
+                                        41
+                                    ]
+                  },
+                  {
+                      "id":  "nose",
+                      "file":  "./parts/nose.png",
+                      "name":  "코 (Nose)",
+                      "role":  "nose",
+                      "z":  70,
+                      "depth":  0.35,
+                      "physics":  0,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.496992,
+                                   "v0":  0.161058,
+                                   "u1":  0.512034,
+                                   "v1":  0.174279
+                               },
+                      "pixelSize":  [
+                                        25,
+                                        33
+                                    ]
+                  },
+                  {
+                      "id":  "mouth",
+                      "file":  "./parts/mouth.png",
+                      "name":  "입 (Mouth)",
+                      "role":  "mouth",
+                      "z":  72,
+                      "depth":  0.28,
+                      "physics":  0,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.487365,
+                                   "v0":  0.180288,
+                                   "u1":  0.524067,
+                                   "v1":  0.189503
+                               },
+                      "pixelSize":  [
+                                        61,
+                                        23
+                                    ]
+                  },
+                  {
+                      "id":  "side_hair",
+                      "file":  "./parts/side_hair.png",
+                      "name":  "옆머리 (Side Hair)",
+                      "role":  "head_hair_side",
+                      "z":  78,
+                      "depth":  0.35,
+                      "physics":  1.1,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.365824,
+                                   "v0":  0.05609,
+                                   "u1":  0.643201,
+                                   "v1":  0.242388
+                               },
+                      "pixelSize":  [
+                                        461,
+                                        465
+                                    ]
+                  },
+                  {
+                      "id":  "front_hair",
+                      "file":  "./parts/front_hair.png",
+                      "name":  "앞머리 (Front Bangs)",
+                      "role":  "head_hair_front",
+                      "z":  84,
+                      "depth":  0.42,
+                      "physics":  0.9,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.395909,
+                                   "v0":  0.040064,
+                                   "u1":  0.616727,
+                                   "v1":  0.185497
+                               },
+                      "pixelSize":  [
+                                        367,
+                                        363
+                                    ]
+                  },
+                  {
+                      "id":  "headband",
+                      "file":  "./parts/headband.png",
+                      "name":  "메이드 카츄샤",
+                      "role":  "head_accessory",
+                      "z":  90,
+                      "depth":  0.46,
+                      "physics":  0.45,
+                      "visible":  true,
+                      "bbox":  {
+                                   "u0":  0.383875,
+                                   "v0":  0.024038,
+                                   "u1":  0.627557,
+                                   "v1":  0.127804
+                               },
+                      "pixelSize":  [
+                                        405,
+                                        259
+                                    ]
+                  }
+              ]
+}
