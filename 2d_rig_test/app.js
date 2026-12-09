@@ -109,7 +109,7 @@ async function loadDefaultCharacter() {
   engine.selectedLayerId = null;
 
   try {
-    const res = await fetch('./parts/manifest.json?v=2');
+    const res = await fetch('./parts/manifest.json?v=3');
     if (!res.ok) throw new Error('manifest.json HTTP ' + res.status);
     const manifest = await res.json();
 
@@ -122,7 +122,7 @@ async function loadDefaultCharacter() {
 
     const imgs = await Promise.all(
       parts.map((part) =>
-        loadImage(part.file + '?v=2').then((img) => {
+        loadImage(part.file + '?v=3').then((img) => {
           loaded++;
           loadingText.textContent = `25개 파츠 로딩 중... (${loaded}/${parts.length})`;
           return img;

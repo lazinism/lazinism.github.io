@@ -706,33 +706,56 @@ export class WebGLRigEngine {
       }
 
       // =====================================================
-      // 3. Head 3-Axis Transform & True Multi-Layer 2.5D Parallax
+      // 3. True 3D Z-Axis Head Rotation (Yaw, Pitch, Roll + Perspective)
       // =====================================================
       let headW = 0.0;
       if (isHeadPart) {
         headW = 1.0;
       } else if (role === 'neck') {
         // Neck top follows head smoothly, bottom stays anchored to collarbones
-        headW = 1.0 - smoothstep(0.195, 0.255, v0);
+        headW = 1.0 - smoothstep(0.198, 0.252, v0);
       }
 
       if (headW > 0.0001) {
-        // True 2.5D parallax proportional to each layer's real Z-depth!
-        const parallaxX = angX * depth * 0.028;
-        const parallaxY = angY * depth * 0.016;
+        const yawRad   = (p.angleX * Math.PI) / 180.0 * 0.85;
+        const pitchRad = -(p.angleY * Math.PI) / 180.0 * 0.72;
+        const cosYaw = Math.cos(yawRad), sinYaw = Math.sin(yawRad);
+        const cosPit = Math.cos(pitchRad), sinPit = Math.sin(pitchRad);
 
-        // Subtle spherical foreshortening around head center
-        const relX = u - headCenterX;
-        const relY = v - headCenterY;
-        const turnScaleX = 1.0 - Math.abs(angX) * 0.065;
-        const turnSkewY  = -angX * relX * 0.13;
-        const nodShiftY  = angY * 0.011;
-        const nodScaleY  = 1.0 - Math.abs(angY) * 0.04;
+        // Local 3D coordinates relative to head center (aspect-corrected)
+        const x = (u - headCenterX) * aspect;
+        const y = v - headCenterY;
+        let z = depth * 0.068;
 
-        let hu = headCenterX + relX * turnScaleX + parallaxX + angX * 0.008;
-        let hv = headCenterY + relY * nodScaleY  + parallaxY + turnSkewY + nodShiftY;
+        // 3D skull/face dome curvature so face & hair wrap organically without floating
+        if (role === 'face_base') {
+          const r2 = (x / 0.068) * (x / 0.068) + (y / 0.082) * (y / 0.082);
+          z += Math.max(0, 1.0 - r2) * 0.026;
+        } else if (role === 'head_hair_front' || role === 'head_hair_side') {
+          const rx = x / 0.082;
+          z -= Math.min(1.0, rx * rx) * 0.018;
+        } else if (role === 'head_accessory') {
+          // Headband wraps over the crown from front-top toward ears
+          const rx = x / 0.085;
+          z -= Math.min(1.0, rx * rx) * 0.016;
+        }
 
-        // Head Z rotation around neck pivot
+        // 3D Yaw (around Y axis)
+        const x1 =  x * cosYaw + z * sinYaw;
+        const z1 = -x * sinYaw + z * cosYaw;
+
+        // 3D Pitch (around X axis)
+        const y2 =  y * cosPit - z1 * sinPit;
+        const z2 =  y * sinPit + z1 * cosPit;
+
+        // Gentle 3D perspective projection
+        const focal = 1.45;
+        const persp = focal / (focal - z2);
+
+        let hu = headCenterX + (x1 * persp) / aspect;
+        let hv = headCenterY + y2 * persp;
+
+        // 3D Roll (around neck pivot)
         [hu, hv] = rotateAround(hu, hv, neckPivotX, neckPivotY, angZRad, aspect);
 
         u = u + (hu - u) * headW;
@@ -798,9 +821,9 @@ export class WebGLRigEngine {
       // =====================================================
       const bodyW = Math.pow(clamp((skel.foot[1] - v0) / skel.foot[1], 0, 1), 1.32);
 
-      // Keep feet planted; shift upper body smoothly
-      const bodyDepthFactor = isHeadPart ? 0.006 : 0.012;
-      u += (skel.bodyX * 0.028 + skel.bodyX * depth * bodyDepthFactor) * bodyW;
+      // Keep feet planted; shift upper body smoothly (no floating body parallax)
+      const bodyDepthFactor = isHeadPart ? 0.003 : 0.005;
+      u += (skel.bodyX * 0.024 + skel.bodyX * depth * bodyDepthFactor) * bodyW;
 
       // Bounce squash & stretch
       v += skel.bounceY * bodyW;
