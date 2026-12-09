@@ -30,11 +30,11 @@ const ROLE_LABELS = {
 };
 
 const EXPRESSIONS = {
-  neutral: { eyeL: 1.0,  eyeR: 1.0,  browY: 0.0,  mouthY: 0.0,  cheek: 0.18, angleZ: 0 },
-  happy:   { eyeL: 0.15, eyeR: 0.15, browY: 0.65, mouthY: 0.70, cheek: 0.55, angleZ: 4 },
-  shy:     { eyeL: 0.72, eyeR: 0.72, browY: -0.45, mouthY: 0.15, cheek: 0.95, angleZ: -7 },
-  wink:    { eyeL: 1.0,  eyeR: 0.03, browY: 0.35, mouthY: 0.45, cheek: 0.42, angleZ: 6 },
-  sleepy:  { eyeL: 0.30, eyeR: 0.30, browY: -0.55, mouthY: 0.25, cheek: 0.22, angleZ: -5 },
+  neutral: { eyeL: 1.0,  eyeR: 1.0,  eyeSmileL: 0.0, eyeSmileR: 0.0, browY: 0.0,   mouthY: 0.0,  cheek: 0.18, angleZ: 0 },
+  happy:   { eyeL: 0.0,  eyeR: 0.0,  eyeSmileL: 1.0, eyeSmileR: 1.0, browY: 0.55,  mouthY: 0.72, cheek: 0.55, angleZ: 4 },
+  shy:     { eyeL: 0.78, eyeR: 0.78, eyeSmileL: 0.2, eyeSmileR: 0.2, browY: -0.45, mouthY: 0.15, cheek: 0.92, angleZ: -7 },
+  wink:    { eyeL: 1.0,  eyeR: 0.0,  eyeSmileL: 0.0, eyeSmileR: 1.0, browY: 0.35,  mouthY: 0.50, cheek: 0.42, angleZ: 6 },
+  sleepy:  { eyeL: 0.38, eyeR: 0.38, eyeSmileL: 0.0, eyeSmileR: 0.0, browY: -0.55, mouthY: 0.20, cheek: 0.22, angleZ: -5 },
 };
 
 const state = {
@@ -71,8 +71,8 @@ const baseParams = {
   physicsGain: 1.0,
 };
 
-const exprTarget = { eyeL: 1, eyeR: 1, browY: 0, mouthY: 0, cheek: 0.18, angleZ: 0 };
-const exprCurrent = { eyeL: 1, eyeR: 1, browY: 0, mouthY: 0, cheek: 0.18, angleZ: 0 };
+const exprTarget = { eyeL: 1, eyeR: 1, eyeSmileL: 0, eyeSmileR: 0, browY: 0, mouthY: 0, cheek: 0.18, angleZ: 0 };
+const exprCurrent = { eyeL: 1, eyeR: 1, eyeSmileL: 0, eyeSmileR: 0, browY: 0, mouthY: 0, cheek: 0.18, angleZ: 0 };
 
 const blink = {
   timer: 2.2,
@@ -733,6 +733,8 @@ function tick(now) {
   p.angleZ = Math.max(-30, Math.min(30, baseParams.angleZ + exprCurrent.angleZ + mAz));
   p.eyeL = Math.max(0, Math.min(1, exprCurrent.eyeL * blinkMul));
   p.eyeR = Math.max(0, Math.min(1, exprCurrent.eyeR * blinkMul));
+  p.eyeSmileL = exprCurrent.eyeSmileL;
+  p.eyeSmileR = exprCurrent.eyeSmileR;
   p.eyeballX = Math.max(-1, Math.min(1, baseParams.eyeballX + smoothTrack.ex));
   p.eyeballY = Math.max(-1, Math.min(1, baseParams.eyeballY + smoothTrack.ey));
   p.browY = Math.max(-1, Math.min(1, exprCurrent.browY));

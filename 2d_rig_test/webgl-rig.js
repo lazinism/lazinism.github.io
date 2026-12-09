@@ -227,6 +227,8 @@ export class WebGLRigEngine {
       angleZ: 0,
       eyeL: 1,
       eyeR: 1,
+      eyeSmileL: 0,
+      eyeSmileR: 0,
       eyeballX: 0,
       eyeballY: 0,
       browY: 0,
@@ -639,46 +641,52 @@ export class WebGLRigEngine {
       // =====================================================
       const isLeft = u0 < 0.505;
       const eyeOpen = isLeft ? p.eyeL : p.eyeR;
+      const eyeSmile = isLeft ? p.eyeSmileL : p.eyeSmileR;
       const eyeCX = isLeft ? eyeLX : eyeRX;
 
       if (role === 'eye_sclera') {
         // Compress vertically toward eye center when blinking/winking
         // (This also drives the hardware Stencil Clipping Mask!)
         const closed = 1.0 - eyeOpen;
-        const scaleY = Math.max(0.015, eyeOpen);
-        v = eyeCenterY + (v0 - eyeCenterY) * scaleY + closed * 0.0025;
+        const scaleY = Math.max(0.001, eyeOpen);
+        v = eyeCenterY + (v0 - eyeCenterY) * scaleY + closed * 0.0015;
       } else if (role === 'eye_iris') {
         // Smooth gaze tracking inside sclera clip mask
         u += p.eyeballX * 0.0105;
         v += p.eyeballY * 0.0068;
-        // Subtle downward follow when eye closes
-        v += (1.0 - eyeOpen) * 0.003;
+        v += (1.0 - eyeOpen) * 0.0025;
       } else if (role === 'eye_highlight') {
         // Follows iris + sparkly secondary spring jiggle!
         u += p.eyeballX * 0.0115 + this.springs.eyeHlX.x * 0.0022 * physScale;
         v += p.eyeballY * 0.0074 + this.springs.eyeHlY.x * 0.0018 * physScale;
-        v += (1.0 - eyeOpen) * 0.003;
+        v += (1.0 - eyeOpen) * 0.0025;
       } else if (role === 'eye_lash_upper') {
-        // Upper lash lowers & flattens/curves as eye closes
+        // Upper lash smoothly forms either a cheerful '^' smile arc (eyeSmile > 0)
+        // or a gentle closed eyelid curve on normal blink/sleepy
         const closed = 1.0 - eyeOpen;
-        const dx = (u0 - eyeCX) / 0.032; // -1 .. 1 across each eye
-        const archFlip = (1.0 - dx * dx) * closed * 0.0115;
-        v = eyeCenterY + (v0 - eyeCenterY) * (0.35 + 0.65 * eyeOpen) + archFlip;
+        const dx = clamp((u0 - eyeCX) / 0.032, -1.2, 1.2);
+        const normalCloseY = eyeCenterY + (v0 - eyeCenterY) * (0.28 + 0.72 * eyeOpen) + (1.0 - dx * dx) * closed * 0.0055;
+        // Cheerful '^' arc: center lifts up (-), corners dip slightly (+)
+        const smileCenterY = eyeCenterY - 0.003;
+        const smileArcY = smileCenterY + (v0 - eyeCenterY) * 0.42 - (1.0 - dx * dx) * 0.0065 + (dx * dx) * 0.0035;
+        const smileBlend = eyeSmile * closed;
+        v = normalCloseY * (1.0 - smileBlend) + smileArcY * smileBlend;
       } else if (role === 'eye_lash_lower') {
-        // Lower lash lifts slightly on blink / smile
+        // Lower lash lifts gently on blink/smile
         const closed = 1.0 - eyeOpen;
-        v -= closed * 0.0032;
+        v -= closed * 0.0035;
       } else if (role === 'eyebrow') {
         // BrowY moves brows up/down with subtle emotional tilt
         const dx = (u0 - eyeCX) * (isLeft ? 1 : -1);
-        v -= p.browY * 0.0095;
-        v += dx * p.browY * 0.06;
+        v -= p.browY * 0.0085;
+        v += dx * p.browY * 0.05;
       } else if (role === 'mouth') {
-        // Mouth opens & smiles gently
-        const dx = (u0 - 0.505) / 0.015;
-        const smileCurve = -dx * dx * p.mouthY * 0.0022;
-        v += smileCurve + (v0 - 0.185) * (p.mouthY * 0.85);
-        u = 0.505 + (u0 - 0.505) * (1.0 + p.mouthY * 0.14);
+        // Cute curved smile arc: corners lift (-), center dips slightly (+)
+        const dx = clamp((u0 - 0.505) / 0.014, -1.5, 1.5);
+        const cornerLift = -dx * dx * p.mouthY * 0.0026;
+        const centerDip = (1.0 - Math.min(1, dx * dx)) * p.mouthY * 0.0018;
+        v += cornerLift + centerDip;
+        u = 0.505 + (u0 - 0.505) * (1.0 + p.mouthY * 0.18);
       }
 
       // =====================================================
@@ -888,9 +896,22 @@ export class WebGLRigEngine {
         gl.disable(gl.STENCIL_TEST);
       }
 
+      // Fade out sclera / iris / highlight / lower lash cleanly when both eyes are closed
+      // (and for wink, sclera scaleY=0.001 already hides the closed side via stencil!)
+      let effOpacity = layer.opacity;
+      const maxEyeOpen = Math.max(this.params.eyeL, this.params.eyeR);
+      if (
+        layer.role === 'eye_sclera' ||
+        layer.role === 'eye_iris' ||
+        layer.role === 'eye_highlight' ||
+        layer.role === 'eye_lash_lower'
+      ) {
+        effOpacity *= smoothstep(0.02, 0.12, maxEyeOpen);
+      }
+
       gl.bindVertexArray(layer.vao);
       gl.bindTexture(gl.TEXTURE_2D, layer.tex);
-      gl.uniform1f(this.loc.opacity, layer.opacity);
+      gl.uniform1f(this.loc.opacity, effOpacity);
       gl.uniform1i(
         this.loc.isFaceLayer,
         layer.role === 'face_base' || layer.role === 'full_body' ? 1 : 0
