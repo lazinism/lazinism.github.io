@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>LiveRig 2D — 레이어 기반 실시간 2D 리깅 워크벤치</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Toolbar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+            <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">LiveRig 2D <span class="badge">LIVE</span></div>
+          <div class="brand-sub">레이어 분리 이미지 실시간 2D 메시 리깅</div>
+        </div>
+      </div>
+
+      <div class="toolbar-center">
+        <div class="toggle-group">
+          <button id="btn-track" class="tool-btn active" title="시선/고개 추적">
+            <span class="dot"></span>추적
+          </button>
+          <button id="btn-blink" class="tool-btn active" title="자동 눈 깜빡임">
+            <span class="dot"></span>깜빡임
+          </button>
+          <button id="btn-breath" class="tool-btn active" title="자동 호흡 모션">
+            <span class="dot"></span>호흡
+          </button>
+          <button id="btn-physics" class="tool-btn active" title="머리카락/의상 스프링 물리">
+            <span class="dot"></span>물리
+          </button>
+          <button id="btn-mesh" class="tool-btn" title="2D 변형 메시 와이어프레임 표시">
+            <span class="dot"></span>메시
+          </button>
+        </div>
+
+        <div class="bg-picker" title="캔버스 배경">
+          <span class="bg-label">배경</span>
+          <button class="bg-swatch active" data-bg="cream" style="background:#f6f3eb"></button>
+          <button class="bg-swatch" data-bg="white" style="background:#ffffff"></button>
+          <button class="bg-swatch" data-bg="checker" style="background:repeating-conic-gradient(#d8dce2 0% 25%, #fff 0% 50%) 50% / 10px 10px"></button>
+          <button class="bg-swatch" data-bg="chroma" style="background:#00d26a"></button>
+          <button class="bg-swatch" data-bg="dark" style="background:#161922"></button>
+        </div>
+      </div>
+
+      <div class="toolbar-right">
+        <div class="fps-pill"><span class="fps-dot"></span><span id="fps-val">60</span> FPS</div>
+        <button id="btn-export" class="action-btn secondary desktop-only" title="현재 리깅 설정을 JSON으로 저장">설정 저장</button>
+        <label class="action-btn primary desktop-only" for="file-upload" title="PNG 레이어 파일 추가">
+          + 파츠 추가
+          <input id="file-upload" type="file" accept="image/png,image/webp" multiple hidden />
+        </label>
+        <!-- Mobile Drawer Triggers -->
+        <button id="btn-mobile-layers" class="action-btn secondary mobile-only">레이어</button>
+        <button id="btn-mobile-params" class="action-btn primary mobile-only">파라미터</button>
+      </div>
+    </header>
+
+    <!-- Mobile Backdrop -->
+    <div id="drawer-backdrop" class="drawer-backdrop"></div>
+
+    <!-- Main 3-Column Workspace (Becomes Fullscreen + Drawers on Mobile) -->
+    <main class="workspace">
+      <!-- Left Panel: Layer Stack -->
+      <aside class="panel left-panel" id="left-panel">
+        <div class="panel-header">
+          <div>
+            <h2>파츠 레이어 스택</h2>
+            <p id="layer-count-text">0/0 표시 · 클릭해서 깊이/역할 조정</p>
+          </div>
+          <div class="panel-header-actions">
+            <button id="btn-reset-layers" class="icon-btn" title="기본 캐릭터(1~6.png) 다시 불러오기">↺</button>
+            <button class="icon-btn mobile-only drawer-close" data-close="left-panel" title="닫기">✕</button>
+          </div>
+        </div>
+
+        <div id="layer-list" class="layer-list"></div>
+
+        <!-- Selected Layer Inspector -->
+        <div id="layer-editor" class="layer-editor hidden">
+          <div class="editor-title">
+            <span id="edit-layer-name">레이어 설정</span>
+            <button id="btn-delete-layer" class="danger-link" title="이 레이어 제거">삭제</button>
+          </div>
+          <div class="editor-row">
+            <label>파츠 역할</label>
+            <select id="edit-layer-role">
+              <option value="head_accessory">머리 장식 (카츄샤/리본)</option>
+              <option value="head_hair_front">앞머리 / 옆머리</option>
+              <option value="head_hair_back">뒷머리</option>
+              <option value="face_base">얼굴 베이스</option>
+              <option value="eye_l">왼눈</option>
+              <option value="eye_r">오른눈</option>
+              <option value="eyebrow">눈썹</option>
+              <option value="mouth">입</option>
+              <option value="full_body">전신 소체 (머리+몸 통합)</option>
+              <option value="clothing_dress">의상 / 원피스 (치마 물리)</option>
+              <option value="clothing_apron">앞치마 / 겉옷 / 장식</option>
+              <option value="custom">일반 레이어</option>
+            </select>
+          </div>
+          <div class="editor-row">
+            <label>Z 순서 <span id="edit-z-val">20</span></label>
+            <input id="edit-layer-z" type="range" min="0" max="100" step="1" />
+          </div>
+          <div class="editor-row">
+            <label>2.5D 깊이 (Depth) <span id="edit-depth-val">0.00</span></label>
+            <input id="edit-layer-depth" type="range" min="-1.0" max="1.0" step="0.05" />
+          </div>
+          <div class="editor-row">
+            <label>물리 흔들림 <span id="edit-phys-val">0.50</span></label>
+            <input id="edit-layer-phys" type="range" min="0" max="1.5" step="0.05" />
+          </div>
+        </div>
+
+        <label id="drop-zone" class="drop-zone" for="file-upload">
+          PNG 파일 드래그 또는 탭해서 파츠 추가
+        </label>
+      </aside>
+
+      <!-- Center Panel: WebGL2 Viewport -->
+      <section class="viewport-wrap bg-cream" id="viewport-wrap">
+        <div class="viewport-hints desktop-only">
+          <span>마우스 이동: 시선·고개 추적</span>
+          <span>클릭: 탄성 반응</span>
+          <span>우클릭 드래그: 이동 · 휠: 확대/축소</span>
+        </div>
+        <div class="viewport-hints mobile-only">
+          <span>터치·드래그: 시선 추적 · 두 손가락: 확대/이동</span>
+        </div>
+        <div class="viewport-meta" id="viewport-meta">ARTBOARD · 1662×2496 · ZOOM 100%</div>
+
+        <canvas id="rig-canvas"></canvas>
+
+        <!-- Touch indicator dot (mobile feedback) -->
+        <div id="touch-indicator" class="touch-indicator"></div>
+
+        <div id="loading-overlay" class="loading-overlay">
+          <div class="spinner"></div>
+          <div id="loading-text">파츠 메시 생성 중...</div>
+        </div>
+
+        <!-- Bottom Floating Preset Bar -->
+        <div class="preset-dock">
+          <div class="preset-row">
+            <span class="preset-label">표정</span>
+            <button class="chip active" data-expr="neutral">기본</button>
+            <button class="chip" data-expr="happy">미소</button>
+            <button class="chip" data-expr="shy">부끄럼</button>
+            <button class="chip" data-expr="wink">윙크</button>
+            <button class="chip" data-expr="sleepy">졸림</button>
+            <button class="chip reset-chip" id="btn-reset-pose">↺ 초기화</button>
+          </div>
+          <div class="preset-row">
+            <span class="preset-label">동작</span>
+            <button class="chip" data-motion="nod">끄덕임</button>
+            <button class="chip" data-motion="tilt">갸웃</button>
+            <button class="chip" data-motion="breeze">산들바람</button>
+            <button class="chip" data-motion="sway">살랑거림</button>
+            <button class="chip" data-motion="bounce">점프</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Parameter Inspector -->
+      <aside class="panel right-panel" id="right-panel">
+        <div class="panel-header">
+          <div>
+            <h2>리깅 파라미터 인스펙터</h2>
+            <p>실시간 2D 메시 &amp; 시차 제어</p>
+          </div>
+          <div class="panel-header-actions">
+            <button id="btn-zero-params" class="small-btn">↺ 0으로</button>
+            <button class="icon-btn mobile-only drawer-close" data-close="right-panel" title="닫기">✕</button>
+          </div>
+        </div>
+
+        <div class="param-scroll">
+          <!-- Mobile Quick Toggles inside Drawer -->
+          <div class="param-card mobile-only">
+            <div class="card-head">
+              <span class="card-title"><i class="dot blue"></i>배경 &amp; 내보내기</span>
+            </div>
+            <div class="mobile-bg-row">
+              <button class="bg-swatch active" data-bg="cream" style="background:#f6f3eb"></button>
+              <button class="bg-swatch" data-bg="white" style="background:#ffffff"></button>
+              <button class="bg-swatch" data-bg="checker" style="background:repeating-conic-gradient(#d8dce2 0% 25%, #fff 0% 50%) 50% / 10px 10px"></button>
+              <button class="bg-swatch" data-bg="chroma" style="background:#00d26a"></button>
+              <button class="bg-swatch" data-bg="dark" style="background:#161922"></button>
+              <button id="btn-export-mobile" class="small-btn" style="margin-left:auto;">JSON 저장</button>
+            </div>
+          </div>
+
+          <!-- Head 3-Axis -->
+          <div class="param-card">
+            <div class="card-head">
+              <span class="card-title"><i class="dot blue"></i>헤드 3축 · HEAD ANGLE</span>
+              <span class="card-unit">±30°</span>
+            </div>
+            <div class="param-item" data-param="angleX" data-min="-30" data-max="30" data-step="0.5" data-default="0">
+              <div class="param-top"><span>좌우 회전 <small>AngleX</small></span><span class="val">0.0</span></div>
+              <input type="range" min="-30" max="30" step="0.5" value="0" />
+            </div>
+            <div class="param-item" data-param="angleY" data-min="-30" data-max="30" data-step="0.5" data-default="0">
+              <div class="param-top"><span>상하 끄덕임 <small>AngleY</small></span><span class="val">0.0</span></div>
+              <input type="range" min="-30" max="30" step="0.5" value="0" />
+            </div>
+            <div class="param-item" data-param="angleZ" data-min="-30" data-max="30" data-step="0.5" data-default="0">
+              <div class="param-top"><span>고개 기울기 <small>AngleZ</small></span><span class="val">0.0</span></div>
+              <input type="range" min="-30" max="30" step="0.5" value="0" />
+            </div>
+          </div>
+
+          <!-- Eyes & Face -->
+          <div class="param-card">
+            <div class="card-head">
+              <span class="card-title"><i class="dot teal"></i>눈 &amp; 표정 · EYES &amp; FACE</span>
+            </div>
+            <div class="param-item" data-param="eyeL" data-min="0" data-max="1" data-step="0.02" data-default="1">
+              <div class="param-top"><span>왼눈 개폐 <small>EyeL</small></span><span class="val">1.00</span></div>
+              <input type="range" min="0" max="1" step="0.02" value="1" />
+            </div>
+            <div class="param-item" data-param="eyeR" data-min="0" data-max="1" data-step="0.02" data-default="1">
+              <div class="param-top"><span>오른눈 개폐 <small>EyeR</small></span><span class="val">1.00</span></div>
+              <input type="range" min="0" max="1" step="0.02" value="1" />
+            </div>
+            <div class="param-item" data-param="eyeballX" data-min="-1" data-max="1" data-step="0.05" data-default="0">
+              <div class="param-top"><span>시선 좌우 <small>EyeballX</small></span><span class="val">0.00</span></div>
+              <input type="range" min="-1" max="1" step="0.05" value="0" />
+            </div>
+            <div class="param-item" data-param="eyeballY" data-min="-1" data-max="1" data-step="0.05" data-default="0">
+              <div class="param-top"><span>시선 상하 <small>EyeballY</small></span><span class="val">0.00</span></div>
+              <input type="range" min="-1" max="1" step="0.05" value="0" />
+            </div>
+            <div class="param-item" data-param="mouthY" data-min="0" data-max="1" data-step="0.02" data-default="0">
+              <div class="param-top"><span>입 벌림 <small>MouthY</small></span><span class="val">0.00</span></div>
+              <input type="range" min="0" max="1" step="0.02" value="0" />
+            </div>
+            <div class="param-item" data-param="cheek" data-min="0" data-max="1" data-step="0.02" data-default="0.15">
+              <div class="param-top"><span>볼터치 <small>Cheek</small></span><span class="val">0.15</span></div>
+              <input type="range" min="0" max="1" step="0.02" value="0.15" />
+            </div>
+          </div>
+
+          <!-- Body & Physics -->
+          <div class="param-card">
+            <div class="card-head">
+              <span class="card-title"><i class="dot orange"></i>바디 &amp; 물리 · BODY &amp; PHYSICS</span>
+            </div>
+            <div class="param-item" data-param="bodyX" data-min="-30" data-max="30" data-step="0.5" data-default="0">
+              <div class="param-top"><span>상체 중심 이동 <small>BodyX</small></span><span class="val">0.0</span></div>
+              <input type="range" min="-30" max="30" step="0.5" value="0" />
+            </div>
+            <div class="param-item" data-param="bodyZ" data-min="-20" data-max="20" data-step="0.5" data-default="0">
+              <div class="param-top"><span>몸 기울기 <small>BodyZ</small></span><span class="val">0.0</span></div>
+              <input type="range" min="-20" max="20" step="0.5" value="0" />
+            </div>
+            <div class="param-item" data-param="breath" data-min="0" data-max="1" data-step="0.02" data-default="0.5">
+              <div class="param-top"><span>호흡 위상 <small>Breath</small></span><span class="val">0.50</span></div>
+              <input type="range" min="0" max="1" step="0.02" value="0.5" />
+            </div>
+            <div class="param-item" data-param="wind" data-min="0" data-max="1" data-step="0.02" data-default="0.15">
+              <div class="param-top"><span>바람 세기 <small>Wind</small></span><span class="val">0.15</span></div>
+              <input type="range" min="0" max="1" step="0.02" value="0.15" />
+            </div>
+            <div class="param-item" data-param="physicsGain" data-min="0" data-max="2" data-step="0.05" data-default="1.0">
+              <div class="param-top"><span>물리 강도 <small>Physics</small></span><span class="val">1.00</span></div>
+              <input type="range" min="0" max="2" step="0.05" value="1.0" />
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
