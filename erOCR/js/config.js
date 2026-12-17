@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'erOCR_settings_v1';
+const STORAGE_KEY = 'erOCR_settings_v2';
 const HISTORY_KEY = 'erOCR_history_v1';
 
 /**
@@ -10,9 +10,9 @@ export const DEFAULT_SETTINGS = {
   autoRun: true,
   autoSplitFullscreen: true,
   roiWidth: 54,        // % of image width from right
-  roiHeight: 23,       // % of image height from bottom
+  roiHeight: 24,       // % of image height from bottom
   roiRightMargin: 3,   // % excluded from right edge
-  roiBottomMargin: 13, // % excluded from bottom edge (skips team color bar)
+  roiBottomMargin: 8,  // % excluded from bottom edge (keeps y/g/j/p/q descenders intact)
   whiteThreshold: 165, // 0~255 luminance cutoff for white text
   maxSaturation: 28,   // 0~100% max saturation to exclude colored UI bars
   scaleFactor: 4       // upscaling multiplier before OCR
