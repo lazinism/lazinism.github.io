@@ -8,6 +8,7 @@ const HISTORY_KEY = 'erOCR_history_v1';
 export const DEFAULT_SETTINGS = {
   globalLang: 'kor+eng+jpn+chi_sim',
   autoRun: true,
+  autoSplitFullscreen: true,
   roiWidth: 54,        // % of image width from right
   roiHeight: 23,       // % of image height from bottom
   roiRightMargin: 3,   // % excluded from right edge

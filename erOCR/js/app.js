@@ -5,7 +5,12 @@ import {
   loadHistory,
   saveHistory
 } from './config.js';
-import { renderSourcePreview, buildPreprocessedCanvas } from './preprocess.js';
+import {
+  renderSourcePreview,
+  buildPreprocessedCanvas,
+  isFullscreenCapture,
+  extractRightTwoTeamCards
+} from './preprocess.js';
 import { recognizeSlotCanvas, isSlotBusy } from './ocrEngine.js';
 
 let settings = loadSettings();
@@ -15,6 +20,7 @@ let toastTimer = null;
 
 // DOM references for global controls
 const el = {
+  autoSplitToggle: document.getElementById('autoSplitToggle'),
   autoRunToggle: document.getElementById('autoRunToggle'),
   runAllBtn: document.getElementById('runAllBtn'),
   copyAllBtn: document.getElementById('copyAllBtn'),
@@ -127,6 +133,7 @@ function updateDakLink(slot) {
 }
 
 function syncControlsFromSettings() {
+  el.autoSplitToggle.checked = settings.autoSplitFullscreen;
   el.autoRunToggle.checked = settings.autoRun;
   el.globalLangSelect.value = settings.globalLang;
 
@@ -344,14 +351,49 @@ async function assignFiles(fileList, targetSlotIndex) {
     return;
   }
 
-  // If 2+ images are dropped/selected at once, fill Slot 0 and Slot 1 in parallel
-  const assignments = [];
-  if (imageFiles.length >= 2) {
-    assignments.push({ slot: slots[0], file: imageFiles[0] });
-    assignments.push({ slot: slots[1], file: imageFiles[1] });
-  } else {
-    assignments.push({ slot: slots[targetSlotIndex], file: imageFiles[0] });
+  // Single image: check if it's a fullscreen capture to auto-split right 2 team cards
+  if (imageFiles.length === 1) {
+    try {
+      const img = await loadImageFromFile(imageFiles[0]);
+      if (settings.autoSplitFullscreen && isFullscreenCapture(img)) {
+        const [card1, card2] = extractRightTwoTeamCards(img);
+        const cards = [card1, card2];
+        cards.forEach((cardCanvas, idx) => {
+          const slot = slots[idx];
+          slot.image = cardCanvas;
+          slot.nicknameOutput.value = '';
+          updateDakLink(slot);
+          updateSlotVisuals(slot);
+          setSlotStatus(slot, '전체화면에서 분할됨', 'idle');
+        });
+        showToast('전체화면 감지: 우측 하단 팀원 카드 2개를 자동 분할했습니다.');
+        if (settings.autoRun) {
+          await Promise.all(slots.map((slot) => runSlotOcr(slot)));
+        }
+        return;
+      }
+
+      const slot = slots[targetSlotIndex];
+      slot.image = img;
+      slot.nicknameOutput.value = '';
+      updateDakLink(slot);
+      updateSlotVisuals(slot);
+      setSlotStatus(slot, '이미지 로드됨', 'idle');
+      if (settings.autoRun) {
+        await runSlotOcr(slot);
+      }
+      return;
+    } catch (err) {
+      showToast(err.message);
+      return;
+    }
   }
+
+  // If 2+ images are dropped/selected at once, fill Slot 0 and Slot 1 in parallel
+  const assignments = [
+    { slot: slots[0], file: imageFiles[0] },
+    { slot: slots[1], file: imageFiles[1] }
+  ];
 
   const loadedSlots = [];
   await Promise.all(
@@ -376,6 +418,11 @@ async function assignFiles(fileList, targetSlotIndex) {
 }
 
 function bindGlobalControls() {
+  el.autoSplitToggle.addEventListener('change', () => {
+    settings.autoSplitFullscreen = el.autoSplitToggle.checked;
+    saveSettings(settings);
+  });
+
   el.autoRunToggle.addEventListener('change', () => {
     settings.autoRun = el.autoRunToggle.checked;
     saveSettings(settings);

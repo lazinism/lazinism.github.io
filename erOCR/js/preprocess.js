@@ -1,4 +1,47 @@
 /**
+ * Relative crop regions for the right 2 team cards in a 16:9 Eternal Return
+ * lobby/route-select fullscreen capture (middle card = teammate 1, right card = teammate 2).
+ */
+export const FULLSCREEN_TEAM_CARDS = [
+  { x: 0.642, y: 0.811, w: 0.141, h: 0.077 }, // Teammate 1 (middle card)
+  { x: 0.790, y: 0.811, w: 0.141, h: 0.077 }  // Teammate 2 (rightmost card)
+];
+
+/**
+ * Heuristic check to detect a full-screen game screenshot vs. a cropped single card.
+ * Single card captures are wide/short (~3:1) and small; fullscreen captures are ~16:9 and large.
+ */
+export function isFullscreenCapture(image) {
+  const w = image.naturalWidth || image.width;
+  const h = image.naturalHeight || image.height;
+  if (w < 960 || h < 540) return false;
+  const aspect = w / h;
+  return aspect >= 1.45 && aspect <= 2.15;
+}
+
+/**
+ * Extracts the right two teammate cards from a fullscreen capture as standalone canvases.
+ */
+export function extractRightTwoTeamCards(image) {
+  const imgW = image.naturalWidth || image.width;
+  const imgH = image.naturalHeight || image.height;
+
+  return FULLSCREEN_TEAM_CARDS.map((rect) => {
+    const sx = Math.round(imgW * rect.x);
+    const sy = Math.round(imgH * rect.y);
+    const sw = Math.max(1, Math.round(imgW * rect.w));
+    const sh = Math.max(1, Math.round(imgH * rect.h));
+
+    const cardCanvas = document.createElement('canvas');
+    cardCanvas.width = sw;
+    cardCanvas.height = sh;
+    const ctx = cardCanvas.getContext('2d');
+    ctx.drawImage(image, sx, sy, sw, sh, 0, 0, sw, sh);
+    return cardCanvas;
+  });
+}
+
+/**
  * Computes pixel rectangle for the bottom-right ROI based on percentage settings.
  */
 export function computeRoiRect(imgWidth, imgHeight, settings) {
