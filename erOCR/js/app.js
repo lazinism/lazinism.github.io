@@ -62,6 +62,8 @@ const slots = Array.from(document.querySelectorAll('.slot-card')).map((card, ind
   confidenceBadge: card.querySelector('[data-role="confidenceBadge"]'),
   nicknameOutput: card.querySelector('[data-role="nicknameOutput"]'),
   copyBtn: card.querySelector('[data-role="copyBtn"]'),
+  dakLinkRow: card.querySelector('[data-role="dakLinkRow"]'),
+  dakLink: card.querySelector('[data-role="dakLink"]'),
   rawLines: card.querySelector('[data-role="rawLines"]')
 }));
 
@@ -107,6 +109,21 @@ function setSlotStatus(slot, text, state = 'idle') {
   if (state !== 'idle') {
     slot.status.classList.add(state);
   }
+}
+
+function updateDakLink(slot) {
+  const nickname = slot.nicknameOutput.value.trim();
+  if (!nickname) {
+    slot.dakLinkRow.classList.add('hidden');
+    slot.dakLink.href = '#';
+    slot.dakLink.textContent = '';
+    return;
+  }
+  const url = `https://dak.gg/er/players/${encodeURIComponent(nickname)}?gameMode=RANK`;
+  slot.dakLink.href = url;
+  slot.dakLink.textContent = `dak.gg 랭크 전적 열기 ↗ (${nickname})`;
+  slot.dakLink.title = `https://dak.gg/er/players/${nickname}?gameMode=RANK`;
+  slot.dakLinkRow.classList.remove('hidden');
 }
 
 function syncControlsFromSettings() {
@@ -250,6 +267,7 @@ async function runSlotOcr(slot) {
     });
 
     slot.nicknameOutput.value = result.nickname;
+    updateDakLink(slot);
 
     if (result.confidence !== null) {
       slot.confidenceBadge.textContent = `신뢰도 ${result.confidence}%`;
@@ -265,6 +283,7 @@ async function runSlotOcr(slot) {
         chip.title = '클릭해서 닉네임 칸에 적용';
         chip.addEventListener('click', () => {
           slot.nicknameOutput.value = line;
+          updateDakLink(slot);
           copyText(line);
         });
         slot.rawLines.appendChild(chip);
@@ -314,6 +333,7 @@ function clearSlot(slot) {
   slot.rawLines.classList.add('hidden');
   slot.rawLines.innerHTML = '';
   slot.nicknameOutput.value = '';
+  updateDakLink(slot);
   setSlotStatus(slot, '대기 중', 'idle');
 }
 
@@ -340,6 +360,7 @@ async function assignFiles(fileList, targetSlotIndex) {
         const img = await loadImageFromFile(file);
         slot.image = img;
         slot.nicknameOutput.value = '';
+        updateDakLink(slot);
         updateSlotVisuals(slot);
         setSlotStatus(slot, '이미지 로드됨', 'idle');
         loadedSlots.push(slot);
@@ -464,6 +485,10 @@ function bindSlotEvents() {
     slot.copyBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       copyText(slot.nicknameOutput.value.trim());
+    });
+
+    slot.nicknameOutput.addEventListener('input', () => {
+      updateDakLink(slot);
     });
   });
 }
