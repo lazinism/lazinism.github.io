@@ -276,7 +276,10 @@ async function runSlotOcr(slot) {
     slot.nicknameOutput.value = result.nickname;
     updateDakLink(slot);
 
-    if (result.confidence !== null) {
+    if (result.method === 'barcode') {
+      slot.confidenceBadge.textContent = `바코드닉 전용 (${result.nickname.length}자)`;
+      slot.confidenceBadge.classList.remove('hidden');
+    } else if (result.confidence !== null) {
       slot.confidenceBadge.textContent = `신뢰도 ${result.confidence}%`;
       slot.confidenceBadge.classList.remove('hidden');
     }

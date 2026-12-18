@@ -1,3 +1,5 @@
+import { detectAndDecodeBarcode } from './barcodeDecoder.js';
+
 /**
  * Dual-worker Tesseract.js v5 manager.
  * Maintains one independent Web Worker per slot (0 and 1) so two images
@@ -112,6 +114,13 @@ export async function recognizeSlotCanvas(slotIndex, canvas, lang, onProgress) {
 
   entry.busy = true;
   try {
+    // Fast geometric path for barcode nicknames (I / l / 1 combinations)
+    const barcodeResult = detectAndDecodeBarcode(canvas);
+    if (barcodeResult) {
+      onProgress?.({ status: '바코드닉 감지 완료', progress: 100 });
+      return barcodeResult;
+    }
+
     onProgress?.({ status: '언어 모델 준비', progress: 5 });
     const worker = await ensureWorker(slotIndex, lang, onProgress);
 
