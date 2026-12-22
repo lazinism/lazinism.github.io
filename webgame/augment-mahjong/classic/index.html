@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>4인 리치마작 — 정통 무설치 리치마작</title>
+  <link rel="stylesheet" href="../style.css?v=1.0.3" />
+</head>
+<body>
+  <div id="app">
+    <div id="game-shell">
+
+      <!-- Start / Title Overlay -->
+      <section id="overlay-start" class="overlay">
+        <a class="hub-back-link" href="../">← 증강 마작</a>
+        <div class="modal-card start-card">
+          <div class="eyebrow">CLASSIC 4-PLAYER RIICHI MAHJONG</div>
+          <h1 class="game-title">4인 <span>리치마작</span></h1>
+          <p class="subtitle">
+            증강 없이 순수한 정통 규칙으로 즐기는 <strong>4인 표준 리치마작</strong>.<br />
+            136장 · 적도라 3장 · 앞/뒷도라 · 치/퐁/깡/리치 · 싱글 AI &amp; 4인 P2P 온라인 대전
+          </p>
+
+          <div class="start-top-bar">
+            <label class="nick-box">
+              <span>닉네임</span>
+              <input id="input-nickname" type="text" maxlength="12" placeholder="닉네임 입력" value="플레이어" />
+            </label>
+            <div class="stats-pill">
+              <span>🏆 최고 <strong id="start-best-score">0</strong></span>
+              <span class="sep">·</span>
+              <span id="start-win-record">첫 대국 대기</span>
+            </div>
+          </div>
+
+          <div class="mode-tabs" role="tablist">
+            <button class="mode-tab active" data-mode-tab="single" type="button">🤖 싱글 플레이 (vs AI 3명)</button>
+            <button class="mode-tab" data-mode-tab="online" type="button">🌐 온라인 방 대전 (최대 4인)</button>
+          </div>
+
+          <!-- Single Mode Panel -->
+          <div id="panel-single" class="mode-panel">
+            <div class="opt-grid">
+              <label class="opt-item">
+                <span>대국 길이</span>
+                <select id="single-match-length">
+                  <option value="dongfeng" selected>동풍전 (4국)</option>
+                  <option value="hanchan">반장전 (8국)</option>
+                </select>
+              </label>
+            </div>
+            <button id="btn-start-single" class="primary-btn full-btn" type="button">🀄 싱글 대국 시작</button>
+          </div>
+
+          <!-- Online P2P Panel -->
+          <div id="panel-online" class="mode-panel hidden">
+            <div class="online-actions">
+              <button id="btn-create-room" class="primary-btn" type="button">🏠 새 방 만들기 (빈자리 AI 충원)</button>
+              <div class="join-row">
+                <input id="input-room-code" type="text" maxlength="6" placeholder="방 코드 입력 (예: A7K3P)" />
+                <button id="btn-join-room" class="secondary-btn" type="button">참가하기</button>
+              </div>
+            </div>
+          </div>
+
+          <label class="pref-toggle-row">
+            <input id="chk-tile-nums" type="checkbox" checked />
+            <span>우측 상단 표기 표시 (수패 1~9 · 자패 E/S/W/N · Wh/G/R)</span>
+          </label>
+
+          <div class="quick-tips">
+            <span>🀄 25,000점 시작 · 적도라 3장 · 앞/뒷도라</span>
+            <span>🎯 텐파이 대기패 &amp; 남은 매수 실시간 안내</span>
+            <span>📱 위로 드래그 또는 2탭으로 타패</span>
+          </div>
+        </div>
+        <div class="version-tag" aria-label="게임 버전">v1.0.0</div>
+      </section>
+
+      <!-- Online Lobby Overlay -->
+      <section id="overlay-lobby" class="overlay hidden">
+        <div class="modal-card lobby-card">
+          <div class="lobby-head">
+            <div>
+              <div class="eyebrow">ONLINE P2P ROOM</div>
+              <h2>대기실</h2>
+            </div>
+            <div class="room-code-box">
+              <span class="rc-label">방 코드</span>
+              <strong id="lobby-room-code">-----</strong>
+              <button id="btn-copy-code" class="mini-btn" type="button">📋 복사</button>
+              <button id="btn-copy-invite" class="mini-btn accent" type="button">🔗 초대 링크</button>
+            </div>
+          </div>
+
+          <div id="lobby-slots" class="lobby-slots"></div>
+
+          <div id="lobby-host-options" class="opt-grid">
+            <label class="opt-item">
+              <span>대국 길이</span>
+              <select id="lobby-match-length">
+                <option value="dongfeng">동풍전 (4국)</option>
+                <option value="hanchan">반장전 (8국)</option>
+              </select>
+            </label>
+          </div>
+
+          <p id="lobby-status-hint" class="lobby-hint"></p>
+          <p id="lobby-wait-note" class="lobby-wait hidden">⏳ 방장이 대국을 시작할 때까지 기다려 주세요.</p>
+
+          <div class="lobby-footer-btns">
+            <button id="btn-lobby-start" class="primary-btn" type="button">🀄 대국 시작</button>
+            <button id="btn-lobby-leave" class="secondary-btn" type="button">방 나가기</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main In-Game Screen -->
+      <div id="game-screen" class="hidden">
+        <header id="top-hud">
+          <div class="hud-left">
+            <span id="hud-round" class="pill pill-round">동 1국</span>
+            <span id="hud-wall" class="pill pill-wall">남은 패 70장</span>
+            <span id="hud-turn-banner" class="turn-banner">대기 중</span>
+            <span id="hud-net-badge" class="pill pill-net hidden">🌐</span>
+          </div>
+          <div class="hud-controls">
+            <button id="btn-tile-nums" class="icon-btn" type="button" title="패 우측 상단 표기(1~9 · E/S/W/N · Wh/G/R) 켜기/끄기">🔢 표기</button>
+            <button id="btn-rules" class="icon-btn" type="button" title="규칙 &amp; 단축키">❓</button>
+            <button id="btn-mute" class="icon-btn" type="button" title="사운드 켜기/끄기">🔊</button>
+            <button id="btn-pause" class="icon-btn" type="button" title="메뉴 / 일시정지 (P)">⏸</button>
+          </div>
+        </header>
+
+        <main id="mahjong-table">
+          <div id="dora-panel" class="dora-panel">
+            <div id="center-dora-row" class="dora-tiles"></div>
+            <div class="dora-counters">
+              <span id="center-riichi-pot">리치봉 ×0</span>
+              <span class="dot">·</span>
+              <span id="center-honba">0본장</span>
+            </div>
+          </div>
+
+          <section id="seat-top" class="opp-seat opp-top"></section>
+
+          <div id="table-middle">
+            <section id="seat-left" class="opp-seat opp-side opp-left"></section>
+
+            <section id="table-arena">
+              <div id="river-top" class="arena-river river-top" aria-label="대면 버림패"></div>
+              <div id="river-left" class="arena-river river-left" aria-label="상가 버림패"></div>
+
+              <div id="center-hub" class="center-hub">
+                <div class="hub-edge hub-top" id="hub-top"></div>
+                <div class="hub-edge hub-left" id="hub-left"></div>
+                <div class="hub-core">
+                  <div id="center-round-title" class="center-round">동 1국</div>
+                  <div id="center-wall-count" class="center-wall">남은 70장</div>
+                </div>
+                <div class="hub-edge hub-right" id="hub-right"></div>
+                <div class="hub-edge hub-bot" id="hub-bot"></div>
+              </div>
+
+              <div id="river-right" class="arena-river river-right" aria-label="하가 버림패"></div>
+              <div id="river-bot" class="arena-river river-bot" aria-label="내 버림패"></div>
+
+              <div id="call-banner" class="call-banner hidden"></div>
+            </section>
+
+            <section id="seat-right" class="opp-seat opp-side opp-right"></section>
+          </div>
+
+          <section id="seat-self" class="self-area">
+            <div id="wait-hint-bar" class="wait-hint-bar hidden"></div>
+            <div id="action-picker" class="action-picker hidden"></div>
+            <div id="action-bar" class="action-bar hidden"></div>
+            <div id="self-meta-bar" class="self-meta-bar"></div>
+
+            <div class="self-rack-row">
+              <div id="self-hand" class="self-hand" aria-label="내 손패"></div>
+              <div id="self-melds" class="self-melds" aria-label="내 부로"></div>
+            </div>
+          </section>
+        </main>
+      </div>
+
+      <!-- Round Result Report Modal -->
+      <section id="modal-result" class="modal-backdrop hidden">
+        <div class="modal-card result-card">
+          <div class="aug-modal-head">
+            <div>
+              <div class="eyebrow">ROUND RESULT</div>
+              <h2 id="res-title">화료!</h2>
+            </div>
+            <div id="res-dora-box" class="res-dora-box"></div>
+          </div>
+          <div id="res-body" class="res-body"></div>
+          <div class="lobby-footer-btns">
+            <button id="btn-res-next" class="primary-btn" type="button">다음 국으로 ▶</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Rules Guide Modal -->
+      <section id="modal-rules" class="modal-backdrop hidden">
+        <div class="modal-card compact rules-card">
+          <div class="aug-modal-head">
+            <h2>📖 4인 리치마작 안내</h2>
+            <button id="btn-rules-close" class="icon-btn" type="button">✕</button>
+          </div>
+          <div class="rules-list">
+            <p>• <strong>기본 규칙</strong>: 정통 4인 리치마작 (25,000점 시작 · 136장 · 적도라 3장 · 앞/뒷도라 · 후리텐 · 쿠이카에 적용).</p>
+            <p>• <strong>조작법</strong>: 패를 위로 드래그하거나, 1탭 선택(텐파이·남은 매수 확인) 후 2탭으로 타패합니다.</p>
+            <p>• <strong>단축키</strong>: <code>Enter</code> 선택한 패 타패 · <code>Space</code> 론/쯔모/다음 · <code>R</code> 리치 · <code>Esc / P</code> 메뉴</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause / Menu Overlay -->
+      <section id="overlay-pause" class="overlay hidden">
+        <div class="modal-card compact">
+          <h2 id="pause-title">일시정지</h2>
+          <p id="pause-subtitle" class="subtitle">대국 중 메뉴입니다.</p>
+          <div class="btn-stack">
+            <button id="btn-resume" class="primary-btn" type="button">계속하기</button>
+            <button id="btn-restart-pause" class="secondary-btn" type="button">처음부터 다시</button>
+            <button id="btn-exit-match" class="secondary-btn danger-outline" type="button">타이틀로 나가기</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Final Settlement Overlay -->
+      <section id="overlay-gameover" class="overlay hidden">
+        <a class="hub-back-link" href="../">← 증강 마작</a>
+        <div class="modal-card gameover-card">
+          <div class="eyebrow">FINAL SETTLEMENT</div>
+          <h2 id="gameover-winner-title">🏆 대국 종료!</h2>
+          <p id="gameover-subtitle" class="subtitle"></p>
+          <div id="new-record-tag" class="new-record hidden">🏆 NEW BEST SCORE!</div>
+          <div id="gameover-rankings" class="rankings-list"></div>
+          <div class="btn-stack">
+            <button id="btn-play-again" class="primary-btn" type="button">다시 대국하기</button>
+            <button id="btn-gameover-home" class="secondary-btn" type="button">타이틀로</button>
+          </div>
+        </div>
+        <div class="version-tag" aria-label="게임 버전">v1.0.0</div>
+      </section>
+
+      <!-- Toast Notification -->
+      <div id="toast-banner" class="toast-banner hidden"></div>
+    </div>
+  </div>
+
+  <script>
+    if (location.protocol === 'file:') {
+      document.querySelectorAll('a[href="../"]').forEach((a) => (a.href = '../index.html'));
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <script src="constants.js?v=1.0.0"></script>
+  <script src="tiles.js?v=1.0.0"></script>
+  <script src="hand.js?v=1.0.0"></script>
+  <script src="yaku.js?v=1.0.0"></script>
+  <script src="ai.js?v=1.0.0"></script>
+  <script src="net.js?v=1.0.0"></script>
+  <script src="audio.js?v=1.0.0"></script>
+  <script src="ui.js?v=1.0.0"></script>
+  <script src="game.js?v=1.0.0"></script>
+</body>
+</html>
