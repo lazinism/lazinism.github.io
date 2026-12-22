@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.0.1';
   const BEST_SCORE_KEY = 'classic_riichi_best_score_v1';
   const STATS_KEY = 'classic_riichi_stats_v1';
 

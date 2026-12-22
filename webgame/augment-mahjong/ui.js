@@ -17,6 +17,10 @@
   let callBannerTimer = null;
   let dragState = null;
   let suppressNextClick = false;
+  let lastAlertKey = '';
+  let timerAnimId = null;
+  let activeTimerSnapshot = null;
+  let timerUiPaused = false;
 
   let callbacks = {};
 
@@ -81,6 +85,7 @@
     if (opts.selected) classes.push('selected');
     if (opts.justDrew) classes.push('just-drew');
     if (opts.riichiSide) classes.push('riichi-side');
+    if (opts.tsumogiri) classes.push('tsumogiri');
     if (opts.latestDiscard) classes.push('latest-discard');
     if (opts.dimmed) classes.push('dimmed');
     if (opts.isDora) classes.push('dora-glow');
@@ -90,6 +95,9 @@
 
     el.className = classes.join(' ');
     el.title = T.tileLabel(tile);
+    if (!T.isWild(tile) && typeof tile.kind === 'number' && tile.kind >= 0) {
+      el.dataset.tileKind = String(tile.kind);
+    }
 
     const badgeHtml = (opts.halfJokerActive && tile.kind === T.HAKU_KIND)
       ? '<span class="joker-badge">변신</span>'
@@ -223,6 +231,7 @@
       const tileEl = createTileEl(d, {
         size: 'rv',
         riichiSide: Boolean(d.isRiichiTile),
+        tsumogiri: Boolean(d.isTsumogiri),
         latestDiscard: Boolean(lastDiscardId && d.id === lastDiscardId),
         isDora: doraSet.has(d.kind),
       });
@@ -406,12 +415,53 @@
     bar.classList.add('hidden');
   }
 
+  function maybePlayActionAlert(view) {
+    const acts = view.myActions || {};
+    const hasWin = Boolean(acts.ron || acts.tsumo);
+    const hasSpecial = Boolean(
+      acts.pon ||
+      acts.kan ||
+      (acts.chii && acts.chii.length > 0) ||
+      (acts.selfKans && acts.selfKans.length > 0) ||
+      acts.canRiichi ||
+      acts.canOpenRiichi
+    );
+
+    if (!hasWin && !hasSpecial) {
+      lastAlertKey = '';
+      return;
+    }
+
+    const me = view.players[view.mySeat] || {};
+    const flags = [
+      acts.ron ? 'RO' : '',
+      acts.tsumo ? 'TS' : '',
+      acts.kan ? 'DK' : '',
+      acts.pon ? 'PO' : '',
+      (acts.chii && acts.chii.length > 0) ? 'CH' : '',
+      (acts.selfKans && acts.selfKans.length > 0) ? 'SK' : '',
+      acts.canRiichi ? 'RI' : '',
+      acts.canOpenRiichi ? 'OR' : '',
+    ].join('');
+
+    const key = `${view.phase}|${view.roundWind}|${view.roundNum}|${view.remainingWall}|${view.lastDiscardTileId || ''}|${me.drawnTileId || ''}|${flags}`;
+    if (key === lastAlertKey) return;
+    lastAlertKey = key;
+
+    if (window.MjAudio) {
+      if (hasWin) window.MjAudio.playWinAlert();
+      else window.MjAudio.playAlert();
+    }
+  }
+
   function renderActionBar(view) {
     const bar = $('action-bar');
     const picker = $('action-picker');
     bar.innerHTML = '';
     picker.innerHTML = '';
     picker.classList.add('hidden');
+
+    maybePlayActionAlert(view);
 
     const acts = view.myActions || {};
     const btns = [];
@@ -755,10 +805,155 @@
 
     renderWaitHintBar(view, doraSet);
     renderActionBar(view);
+    syncSelectedTileHighlight(view);
+  }
+
+  function getSelectedTileKind(view) {
+    if (!view || !selectedTileId) return null;
+    const me = view.players && view.players[view.mySeat];
+    if (!me || !me.hand) return null;
+    const found = me.hand.find((t) => t.id === selectedTileId);
+    if (!found || T.isWild(found)) return null;
+    return found.kind;
+  }
+
+  function highlightSameKindTiles(kind) {
+    const screen = $('game-screen');
+    if (!screen) return;
+    screen.querySelectorAll('.mj-tile.same-tile-hl').forEach((el) => el.classList.remove('same-tile-hl'));
+    if (typeof kind !== 'number' || !Number.isFinite(kind) || kind < 0) return;
+    const k = String(kind);
+    const targets = screen.querySelectorAll(
+      `.arena-river .mj-tile[data-tile-kind="${k}"], ` +
+      `.meld-group .mj-tile[data-tile-kind="${k}"], ` +
+      `#hud-dora .mj-tile[data-tile-kind="${k}"], ` +
+      `.opp-tiles-row .mj-tile[data-tile-kind="${k}"]`
+    );
+    targets.forEach((el) => el.classList.add('same-tile-hl'));
+  }
+
+  function syncSelectedTileHighlight(view) {
+    highlightSameKindTiles(getSelectedTileKind(view));
+  }
+
+  let latestRenderedView = null;
+  (function bindSameTileHoverDelegation() {
+    const screen = $('game-screen');
+    if (!screen) return;
+    screen.addEventListener('mouseover', (e) => {
+      if (e.target.closest('.modal-card')) return;
+      const tileEl = e.target.closest('.mj-tile[data-tile-kind]');
+      if (!tileEl) return;
+      highlightSameKindTiles(Number(tileEl.dataset.tileKind));
+    });
+    screen.addEventListener('mouseout', (e) => {
+      const fromTile = e.target.closest('.mj-tile[data-tile-kind]');
+      if (!fromTile) return;
+      const toTile = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('.mj-tile[data-tile-kind]') : null;
+      if (toTile && !toTile.closest('.modal-card')) return;
+      syncSelectedTileHighlight(latestRenderedView);
+    });
+  })();
+
+  function stopTurnTimerUI() {
+    if (timerAnimId) {
+      cancelAnimationFrame(timerAnimId);
+      timerAnimId = null;
+    }
+    activeTimerSnapshot = null;
+    const bar = $('turn-timer-bar');
+    if (bar) {
+      bar.classList.add('hidden');
+      bar.classList.remove('using-reserve', 'danger');
+    }
+  }
+
+  function updateTurnTimerDOM() {
+    const bar = $('turn-timer-bar');
+    if (!bar || !activeTimerSnapshot || !activeTimerSnapshot.enabled) return;
+
+    const snap = activeTimerSnapshot;
+    const nowElapsed = timerUiPaused ? snap.pausedElapsedMs : (Date.now() - snap.localStartMs);
+    const elapsedMs = Math.max(0, snap.baseElapsedMs + nowElapsed);
+    const turnRemMs = Math.max(0, snap.turnMs - elapsedMs);
+    const overflowMs = Math.max(0, elapsedMs - snap.turnMs);
+    const reserveRemMs = Math.max(0, snap.reserveMs - overflowMs);
+
+    const turnSecDisplay = Math.ceil(turnRemMs / 1000);
+    const reserveSecDisplay = Math.ceil(reserveRemMs / 1000);
+    const usingReserve = turnRemMs <= 0 && snap.reserveMs > 0;
+    const totalRemMs = turnRemMs + reserveRemMs;
+
+    const resEl = $('timer-reserve-val');
+    const turnEl = $('timer-turn-val');
+    const fillEl = $('timer-fill');
+    if (resEl) resEl.textContent = String(reserveSecDisplay);
+    if (turnEl) turnEl.textContent = String(turnSecDisplay);
+
+    let pct = 0;
+    if (usingReserve) {
+      const denom = Math.max(1000, snap.maxReserveMs || snap.reserveMs || 1000);
+      pct = Math.max(0, Math.min(100, (reserveRemMs / denom) * 100));
+    } else if (snap.turnMs > 0) {
+      pct = Math.max(0, Math.min(100, (turnRemMs / snap.turnMs) * 100));
+    }
+    if (fillEl) fillEl.style.width = `${pct.toFixed(1)}%`;
+
+    bar.classList.toggle('using-reserve', usingReserve);
+    bar.classList.toggle('danger', totalRemMs <= 5000);
+
+    if (!timerUiPaused && totalRemMs > 0) {
+      timerAnimId = requestAnimationFrame(updateTurnTimerDOM);
+    } else {
+      timerAnimId = null;
+    }
+  }
+
+  function renderTurnTimer(myTimer) {
+    const bar = $('turn-timer-bar');
+    if (!bar) return;
+    if (!myTimer || !myTimer.enabled) {
+      stopTurnTimerUI();
+      return;
+    }
+    if (timerAnimId) {
+      cancelAnimationFrame(timerAnimId);
+      timerAnimId = null;
+    }
+    activeTimerSnapshot = {
+      enabled: true,
+      turnMs: myTimer.turnMs,
+      reserveMs: myTimer.reserveMs,
+      maxReserveMs: myTimer.maxReserveMs,
+      baseElapsedMs: myTimer.elapsedMs || 0,
+      localStartMs: Date.now(),
+      pausedElapsedMs: 0,
+    };
+    bar.classList.remove('hidden');
+    updateTurnTimerDOM();
+  }
+
+  function setTimerPaused(isPaused) {
+    if (timerUiPaused === isPaused) return;
+    timerUiPaused = isPaused;
+    if (!activeTimerSnapshot) return;
+    if (isPaused) {
+      activeTimerSnapshot.pausedElapsedMs = Date.now() - activeTimerSnapshot.localStartMs;
+      if (timerAnimId) {
+        cancelAnimationFrame(timerAnimId);
+        timerAnimId = null;
+      }
+    } else {
+      activeTimerSnapshot.baseElapsedMs += activeTimerSnapshot.pausedElapsedMs || 0;
+      activeTimerSnapshot.pausedElapsedMs = 0;
+      activeTimerSnapshot.localStartMs = Date.now();
+      updateTurnTimerDOM();
+    }
   }
 
   function renderGame(view) {
     if (!view) return;
+    latestRenderedView = view;
     cleanupDrag();
     if (view.phase !== 'DISCARD' || view.currentTurn !== view.mySeat) {
       riichiSelectMode = null;
@@ -772,6 +967,7 @@
     renderCenter(view);
     renderArenaRivers(view, doraSet);
     renderSelfSeat(view, doraSet);
+    renderTurnTimer(view.myTimer);
 
     renderAugmentDraftModal(view);
     renderExchangeModal(view);
@@ -1059,8 +1255,15 @@
 
     $('lobby-match-length').value = lobbyState.matchLength;
     $('lobby-table-rule').value = lobbyState.tableRule;
+    $('lobby-timer-preset').value = lobbyState.timerPreset || '20+5';
+    $('lobby-reserve-sec').value = String(lobbyState.reserveSec ?? 20);
+    $('lobby-turn-sec').value = String(lobbyState.turnSec ?? 5);
+    $('lobby-custom-timer-wrap').classList.toggle('hidden', $('lobby-timer-preset').value !== 'custom');
     $('lobby-match-length').disabled = !isHost;
     $('lobby-table-rule').disabled = !isHost;
+    $('lobby-timer-preset').disabled = !isHost;
+    $('lobby-reserve-sec').disabled = !isHost;
+    $('lobby-turn-sec').disabled = !isHost;
     $('btn-lobby-start').classList.toggle('hidden', !isHost);
     $('lobby-wait-note').classList.toggle('hidden', isHost);
 
@@ -1100,6 +1303,8 @@
 
   function clearSelection() {
     cleanupDrag();
+    stopTurnTimerUI();
+    lastAlertKey = '';
     selectedTileId = null;
     hoveredTileId = null;
     riichiSelectMode = null;
@@ -1139,6 +1344,7 @@
     renderLobby,
     renderGameOver,
     clearSelection,
+    setTimerPaused,
     getSelectedTileId,
     getRiichiSelectMode,
     toggleRiichiMode,

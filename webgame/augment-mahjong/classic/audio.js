@@ -74,6 +74,19 @@
     });
   }
 
+  function playAlert() {
+    // Attention-grabbing double bell for Chii / Pon / Kan / Riichi opportunity
+    playTone(880, 0.11, 'triangle', 0.12, 0);
+    playTone(1174.6, 0.16, 'sine', 0.13, 0.085);
+  }
+
+  function playWinAlert() {
+    // Urgent bright triple chime for Ron / Tsumo opportunity
+    playTone(1046.5, 0.1, 'triangle', 0.14, 0);
+    playTone(1318.5, 0.1, 'triangle', 0.14, 0.075);
+    playTone(1567.98, 0.2, 'sine', 0.15, 0.15);
+  }
+
   function isMuted() {
     return muted;
   }
@@ -93,6 +106,8 @@
     playCall,
     playRiichi,
     playWin,
+    playAlert,
+    playWinAlert,
     isMuted,
     toggleMute,
   };

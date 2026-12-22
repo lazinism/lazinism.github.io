@@ -20,6 +20,9 @@
   let lobbyState = {
     roomCode: '',
     matchLength: 'dongfeng',
+    timerPreset: '20+5',
+    reserveSec: 20,
+    turnSec: 5,
     seats: [
       { name: '방장', peerId: 'HOST', isBot: false },
       { name: 'AI 1', peerId: null, isBot: true },
@@ -31,8 +34,132 @@
   let state = null;
   let scheduledTimers = [];
 
+  // Authoritative n+n time-bank timer
+  let activeTurnTimer = null;
+  let turnTimerIntervalId = null;
+  let turnTimerPausedAt = null;
+
+  function parseTimerConfig(preset, customReserve, customTurn) {
+    if (preset === 'off') return { enabled: false, reserveSec: 0, turnSec: 0 };
+    if (preset === 'custom') {
+      const rRaw = Number(customReserve);
+      const tRaw = Number(customTurn);
+      const r = Number.isFinite(rRaw) ? Math.max(0, Math.min(300, Math.round(rRaw))) : 20;
+      const t = Number.isFinite(tRaw) ? Math.max(1, Math.min(60, Math.round(tRaw))) : 5;
+      return { enabled: true, reserveSec: r, turnSec: t };
+    }
+    const parts = String(preset || '20+5').split('+');
+    const rRaw = parseInt(parts[0], 10);
+    const tRaw = parseInt(parts[1], 10);
+    const r = Number.isFinite(rRaw) ? Math.max(0, Math.min(300, rRaw)) : 20;
+    const t = Number.isFinite(tRaw) ? Math.max(1, Math.min(60, tRaw)) : 5;
+    return { enabled: true, reserveSec: r, turnSec: t };
+  }
+
   function clearAllTimers() {
     while (scheduledTimers.length > 0) clearTimeout(scheduledTimers.pop());
+  }
+
+  function stopPhaseTimer() {
+    if (turnTimerIntervalId) {
+      clearInterval(turnTimerIntervalId);
+      turnTimerIntervalId = null;
+    }
+    activeTurnTimer = null;
+    turnTimerPausedAt = null;
+  }
+
+  function pausePhaseTimer() {
+    if (!activeTurnTimer || turnTimerPausedAt) return;
+    turnTimerPausedAt = Date.now();
+    if (turnTimerIntervalId) {
+      clearInterval(turnTimerIntervalId);
+      turnTimerIntervalId = null;
+    }
+  }
+
+  function resumePhaseTimer() {
+    if (!activeTurnTimer || !turnTimerPausedAt) return;
+    const delta = Date.now() - turnTimerPausedAt;
+    activeTurnTimer.startedAt += delta;
+    turnTimerPausedAt = null;
+    if (!turnTimerIntervalId) {
+      turnTimerIntervalId = setInterval(checkTurnTimerTimeouts, 250);
+    }
+  }
+
+  function startPhaseTimer(phase, seats) {
+    stopPhaseTimer();
+    if (!state || !state.timerConfig || !state.timerConfig.enabled) return;
+    const humanSeats = seats.filter((s) => state.players[s] && !state.players[s].isBot);
+    if (humanSeats.length === 0) return;
+
+    const reserveAtStartBySeat = {};
+    humanSeats.forEach((s) => {
+      reserveAtStartBySeat[s] = Math.max(0, state.players[s].reserveMs || 0);
+    });
+    activeTurnTimer = {
+      phase,
+      startedAt: Date.now(),
+      seats: humanSeats,
+      turnMs: state.timerConfig.turnSec * 1000,
+      reserveAtStartBySeat,
+    };
+    turnTimerIntervalId = setInterval(checkTurnTimerTimeouts, 250);
+  }
+
+  function consumeReserveForSeat(seatIdx) {
+    if (!state || !activeTurnTimer || !activeTurnTimer.seats.includes(seatIdx)) return;
+    const now = turnTimerPausedAt || Date.now();
+    const elapsed = Math.max(0, now - activeTurnTimer.startedAt);
+    const overflow = Math.max(0, elapsed - activeTurnTimer.turnMs);
+    const startRes = activeTurnTimer.reserveAtStartBySeat[seatIdx] ?? state.players[seatIdx].reserveMs ?? 0;
+    state.players[seatIdx].reserveMs = Math.max(0, startRes - overflow);
+    activeTurnTimer.seats = activeTurnTimer.seats.filter((s) => s !== seatIdx);
+    if (activeTurnTimer.seats.length === 0) {
+      stopPhaseTimer();
+    }
+  }
+
+  function pickAutoDiscardTileId(p) {
+    const forbidden = new Set(p.forbiddenDiscardKinds || []);
+    if (p.drawnTileId != null) {
+      const drawn = p.hand.find((t) => t.id === p.drawnTileId);
+      if (drawn) {
+        const hasNonForbidden = p.hand.some((t) => !forbidden.has(t.kind));
+        if (!forbidden.has(drawn.kind) || !hasNonForbidden) return drawn.id;
+      }
+    }
+    for (let i = p.hand.length - 1; i >= 0; i--) {
+      if (!forbidden.has(p.hand[i].kind)) return p.hand[i].id;
+    }
+    return p.hand.length > 0 ? p.hand[p.hand.length - 1].id : null;
+  }
+
+  function checkTurnTimerTimeouts() {
+    if (!state || !activeTurnTimer || (mode === 'single' && paused)) return;
+    const now = Date.now();
+    const elapsed = now - activeTurnTimer.startedAt;
+    const seatsSnapshot = [...activeTurnTimer.seats];
+    const phase = activeTurnTimer.phase;
+
+    for (const s of seatsSnapshot) {
+      if (!activeTurnTimer) return;
+      const startRes = activeTurnTimer.reserveAtStartBySeat[s] ?? 0;
+      if (elapsed >= activeTurnTimer.turnMs + startRes) {
+        state.players[s].reserveMs = 0;
+        if (phase === 'DISCARD' && state.phase === 'DISCARD' && state.currentTurn === s) {
+          stopPhaseTimer();
+          const tileId = pickAutoDiscardTileId(state.players[s]);
+          if (tileId != null) handleDiscard(s, tileId, false);
+          return;
+        }
+        if (phase === 'REACTION' && state.phase === 'REACTION' && state.reactionPending && !state.reactionPending.decisions[s]) {
+          handleReactionDecision(s, 'SKIP');
+          if (!activeTurnTimer) return;
+        }
+      }
+    }
   }
 
   function scheduleTask(fn, ms) {
@@ -76,9 +203,11 @@
     $('start-win-record').textContent = games > 0 ? `${games}전 ${wins}승` : '첫 대국 대기';
   }
 
-  function createInitialState(seatConfigs, matchLength) {
+  function createInitialState(seatConfigs, matchLength, timerConfig) {
+    const tCfg = timerConfig || { enabled: true, reserveSec: 20, turnSec: 5 };
     return {
       matchLength,
+      timerConfig: tCfg,
       roundWind: 0,
       roundNum: 1,
       overallRoundIdx: 1,
@@ -104,6 +233,7 @@
         peerId: cfg.peerId || null,
         isBot: Boolean(cfg.isBot),
         score: C.START_POINTS,
+        reserveMs: tCfg.enabled ? tCfg.reserveSec * 1000 : 0,
         hand: [],
         drawnTileId: null,
         melds: [],
@@ -121,6 +251,7 @@
 
   function startRound() {
     clearAllTimers();
+    stopPhaseTimer();
     const deck = T.createDeck136();
     state.doraPool = deck.splice(0, 5);
     state.uraPool = deck.splice(0, 5);
@@ -146,6 +277,7 @@
       p.tempFuriten = false;
       p.riichiFuriten = false;
       p.forbiddenDiscardKinds = [];
+      p.reserveMs = state.timerConfig && state.timerConfig.enabled ? state.timerConfig.reserveSec * 1000 : 0;
     });
 
     state.currentTurn = state.dealerIndex;
@@ -255,9 +387,17 @@
     state.currentTurn = seatIdx;
     state.phase = 'DISCARD';
     state.selfActions = actions;
+
+    const isAutoRiichi = p.riichi && !fromCall && !actions.tsumo && actions.selfKans.length === 0;
+    if (!p.isBot && !isAutoRiichi) {
+      startPhaseTimer('DISCARD', [seatIdx]);
+    } else {
+      stopPhaseTimer();
+    }
+
     syncAllClients();
 
-    if (p.riichi && !fromCall && !actions.tsumo && actions.selfKans.length === 0) {
+    if (isAutoRiichi) {
       scheduleTask(() => {
         if (!state || state.phase !== 'DISCARD' || state.currentTurn !== seatIdx) return;
         handleDiscard(seatIdx, p.drawnTileId, false);
@@ -298,6 +438,8 @@
         else rem.push(t);
       });
       if (tiles.length !== 4) return;
+      consumeReserveForSeat(seatIdx);
+      stopPhaseTimer();
       p.hand = T.sortTiles(rem);
       p.melds.push({ type: 'ankan', tiles });
       p.drawnTileId = null;
@@ -309,6 +451,8 @@
       const meld = p.melds.find((m) => m.type === 'pon' && m.tiles[0].kind === kanOpt.kind);
       const tileIdx = p.hand.findIndex((t) => t.kind === kanOpt.kind);
       if (!meld || tileIdx < 0) return;
+      consumeReserveForSeat(seatIdx);
+      stopPhaseTimer();
       const [addedTile] = p.hand.splice(tileIdx, 1);
       p.hand = T.sortTiles(p.hand);
       p.drawnTileId = null;
@@ -346,6 +490,9 @@
     if (forbidden.has(tile.kind) && p.hand.some((t) => !forbidden.has(t.kind))) return;
     if (p.riichi && tile.id !== p.drawnTileId) return;
 
+    consumeReserveForSeat(seatIdx);
+    stopPhaseTimer();
+
     if (p.ippatsuTurnsLeft > 0) p.ippatsuTurnsLeft = 0;
 
     let declaredNow = false;
@@ -364,13 +511,14 @@
       }
     }
 
+    const isTsumogiri = Boolean(p.drawnTileId && tile.id === p.drawnTileId);
     p.hand.splice(idx, 1);
     p.hand = T.sortTiles(p.hand);
     p.drawnTileId = null;
     p.forbiddenDiscardKinds = [];
     state.isRinshan = false;
 
-    const discardEntry = { ...tile, isRiichiTile: declaredNow, wasCalled: false };
+    const discardEntry = { ...tile, isRiichiTile: declaredNow, isTsumogiri, wasCalled: false };
     p.discards.push(discardEntry);
     state.lastDiscard = { seat: seatIdx, tile: discardEntry, isChankan: false };
     if (!declaredNow) Audio.playDiscard();
@@ -428,6 +576,7 @@
     state.phase = 'REACTION';
     state.lastDiscard = { seat: discardSeat, tile, isChankan };
     state.reactionPending = { discardSeat, tile, isChankan, optionsBySeat, decisions: {} };
+    startPhaseTimer('REACTION', Object.keys(optionsBySeat).map(Number));
     syncAllClients();
 
     Object.keys(optionsBySeat).forEach((sKey) => {
@@ -460,6 +609,7 @@
       clean = { action: 'CHII', combo: found };
     }
     rp.decisions[seatIdx] = clean;
+    consumeReserveForSeat(seatIdx);
 
     if (!Object.keys(rp.optionsBySeat).every((k) => Boolean(rp.decisions[Number(k)]))) {
       syncAllClients();
@@ -469,6 +619,7 @@
   }
 
   function resolveReactions() {
+    stopPhaseTimer();
     const rp = state.reactionPending;
     state.reactionPending = null;
 
@@ -580,11 +731,14 @@
     ctx.winTile = drawn;
     const evalRes = Y.evaluateWin(ctx);
     if (!evalRes || !evalRes.valid) return;
+    consumeReserveForSeat(seatIdx);
+    stopPhaseTimer();
     resolveWin([seatIdx], true, seatIdx, drawn, false);
   }
 
   function resolveWin(winnerSeats, isTsumo, loserSeat, winTile, isChankan) {
     clearAllTimers();
+    stopPhaseTimer();
     Audio.playWin();
     const beforeScores = state.players.map((p) => p.score);
     const winnerReports = [];
@@ -656,6 +810,7 @@
 
   function finishExhaustiveDraw() {
     clearAllTimers();
+    stopPhaseTimer();
     const beforeScores = state.players.map((p) => p.score);
     const notes = ['', '', '', ''];
     const tenpaiSeats = [];
@@ -743,6 +898,7 @@
 
   function finishMatch() {
     clearAllTimers();
+    stopPhaseTimer();
     state.phase = 'GAME_OVER';
     syncAllClients();
     showFinalSettlement(state.players, mySeat);
@@ -788,6 +944,23 @@
       forbiddenDiscardKinds: idx === targetSeat ? p.forbiddenDiscardKinds : [],
     }));
 
+    let myTimer = null;
+    if (
+      state.timerConfig &&
+      state.timerConfig.enabled &&
+      activeTurnTimer &&
+      activeTurnTimer.seats.includes(targetSeat)
+    ) {
+      const now = turnTimerPausedAt || Date.now();
+      myTimer = {
+        enabled: true,
+        turnMs: activeTurnTimer.turnMs,
+        reserveMs: activeTurnTimer.reserveAtStartBySeat[targetSeat] ?? targetPlayer.reserveMs ?? 0,
+        maxReserveMs: state.timerConfig.reserveSec * 1000,
+        elapsedMs: Math.max(0, now - activeTurnTimer.startedAt),
+      };
+    }
+
     return {
       mySeat: targetSeat,
       matchLength: state.matchLength,
@@ -805,6 +978,7 @@
       myWaits,
       myFuriten,
       myActions,
+      myTimer,
       roundResult: (state.phase === 'ROUND_RESULT' && state.roundResult)
         ? { ...state.roundResult, isHostOrSingle: mode === 'single' || mode === 'online_host' }
         : null,
@@ -881,10 +1055,16 @@
 
   function startSingleMatch() {
     clearAllTimers();
+    stopPhaseTimer();
     Net.leave();
     mode = 'single';
     mySeat = 0;
     paused = false;
+    const timerConfig = parseTimerConfig(
+      $('single-timer-preset').value,
+      $('single-reserve-sec').value,
+      $('single-turn-sec').value
+    );
     state = createInitialState(
       [
         { name: getPlayerNickname(), isBot: false },
@@ -892,7 +1072,8 @@
         { name: 'AI 대면', isBot: true },
         { name: 'AI 상가', isBot: true },
       ],
-      $('single-match-length').value
+      $('single-match-length').value,
+      timerConfig
     );
     showGameScreen(false);
     startRound();
@@ -911,9 +1092,14 @@
       const info = await Net.createRoom(nick);
       mode = 'online_host';
       mySeat = 0;
+      const initRes = parseInt($('single-reserve-sec').value, 10);
+      const initTurn = parseInt($('single-turn-sec').value, 10);
       lobbyState = {
         roomCode: info.roomCode,
         matchLength: $('single-match-length').value,
+        timerPreset: $('single-timer-preset').value,
+        reserveSec: Number.isFinite(initRes) ? Math.max(0, Math.min(300, initRes)) : 20,
+        turnSec: Number.isFinite(initTurn) ? Math.max(1, Math.min(60, initTurn)) : 5,
         seats: [
           { name: nick, peerId: info.peerId, isBot: false },
           { name: 'AI 1', peerId: null, isBot: true },
@@ -942,9 +1128,12 @@
 
   function startOnlineMatchAsHost() {
     if (mode !== 'online_host') return;
+    clearAllTimers();
+    stopPhaseTimer();
     paused = false;
     mySeat = 0;
-    state = createInitialState(lobbyState.seats, lobbyState.matchLength);
+    const timerConfig = parseTimerConfig(lobbyState.timerPreset, lobbyState.reserveSec, lobbyState.turnSec);
+    state = createInitialState(lobbyState.seats, lobbyState.matchLength, timerConfig);
     state.players.forEach((p, idx) => {
       if (idx !== 0 && !p.isBot && p.peerId) Net.send({ type: 'MATCH_START', seat: idx }, p.peerId);
     });
@@ -954,6 +1143,7 @@
 
   function exitToTitle() {
     clearAllTimers();
+    stopPhaseTimer();
     Net.leave();
     mode = 'idle';
     paused = false;
@@ -973,6 +1163,8 @@
     if (!isOnline) {
       paused = true;
       clearAllTimers();
+      pausePhaseTimer();
+      UI.setTimerPaused(true);
       $('pause-title').textContent = '일시정지';
       $('pause-subtitle').textContent = '잠시 휴식 후 대국을 계속할 수 있습니다.';
     } else {
@@ -986,6 +1178,8 @@
     $('overlay-pause').classList.add('hidden');
     if (mode === 'single' && paused) {
       paused = false;
+      resumePhaseTimer();
+      UI.setTimerPaused(false);
       if (state) {
         if (state.phase === 'DISCARD') {
           const curP = state.players[state.currentTurn];
@@ -1051,8 +1245,11 @@
         mySeat = msg.view.mySeat;
         if (msg.view.phase === 'GAME_OVER') showFinalSettlement(msg.view.players, mySeat);
         else UI.renderGame(latestClientView);
-      } else if (msg.type === 'CALL_BANNER') UI.showCallBanner(msg.text);
-      else if (msg.type === 'ROOM_FULL') { UI.showToast('방이 가득 찼습니다.'); exitToTitle(); }
+      } else if (msg.type === 'CALL_BANNER') {
+        UI.showCallBanner(msg.text);
+        if (String(msg.text || '').includes('리치')) Audio.playRiichi();
+        else Audio.playCall();
+      } else if (msg.type === 'ROOM_FULL') { UI.showToast('방이 가득 찼습니다.'); exitToTitle(); }
       else if (msg.type === 'HOST_DISCONNECTED') { UI.showToast('방장과의 연결이 끊어졌습니다.'); exitToTitle(); }
     }
   });
@@ -1078,8 +1275,29 @@
     $('btn-start-single').addEventListener('click', startSingleMatch);
     $('btn-create-room').addEventListener('click', handleCreateRoom);
     $('btn-join-room').addEventListener('click', handleJoinRoom);
+    $('single-timer-preset').addEventListener('change', (e) => {
+      $('single-custom-timer-wrap').classList.toggle('hidden', e.target.value !== 'custom');
+    });
+
     $('lobby-match-length').addEventListener('change', (e) => {
       if (mode === 'online_host') { lobbyState.matchLength = e.target.value; broadcastLobby(); }
+    });
+    $('lobby-timer-preset').addEventListener('change', (e) => {
+      if (mode === 'online_host') { lobbyState.timerPreset = e.target.value; broadcastLobby(); }
+    });
+    $('lobby-reserve-sec').addEventListener('change', (e) => {
+      if (mode === 'online_host') {
+        const v = Number(e.target.value);
+        lobbyState.reserveSec = Number.isFinite(v) ? Math.max(0, Math.min(300, Math.round(v))) : 20;
+        broadcastLobby();
+      }
+    });
+    $('lobby-turn-sec').addEventListener('change', (e) => {
+      if (mode === 'online_host') {
+        const v = Number(e.target.value);
+        lobbyState.turnSec = Number.isFinite(v) ? Math.max(1, Math.min(60, Math.round(v))) : 5;
+        broadcastLobby();
+      }
     });
     $('btn-lobby-start').addEventListener('click', startOnlineMatchAsHost);
     $('btn-lobby-leave').addEventListener('click', exitToTitle);

@@ -1023,6 +1023,98 @@ body {
   color: #fef08a;
 }
 
+/* Turn + Reserve (n+n) Timer */
+.turn-timer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(7, 18, 24, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  font-size: 12px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  align-self: center;
+}
+
+.turn-timer-bar.using-reserve {
+  border-color: rgba(251, 191, 36, 0.65);
+}
+
+.turn-timer-bar.danger {
+  border-color: rgba(244, 63, 94, 0.85);
+  background: rgba(136, 19, 55, 0.42);
+  animation: pulseWin 0.55s infinite alternate;
+}
+
+.timer-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.timer-reserve {
+  color: #fde68a;
+}
+
+.timer-plus {
+  color: #94a3b8;
+}
+
+.timer-turn {
+  color: #38bdf8;
+}
+
+.turn-timer-bar.danger .timer-reserve,
+.turn-timer-bar.danger .timer-turn {
+  color: #fda4af;
+}
+
+.timer-track {
+  width: 96px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.timer-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #22d3ee, #10b981);
+  transition: width 0.1s linear;
+}
+
+.turn-timer-bar.using-reserve .timer-fill {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+.turn-timer-bar.danger .timer-fill {
+  background: linear-gradient(90deg, #e11d48, #fb7185);
+}
+
+.custom-timer-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.custom-timer-row input {
+  width: 100%;
+  background: #0d1d1c;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 210, 189, 0.3);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 13px;
+  font-weight: 800;
+  outline: none;
+}
+
 .action-picker {
   display: flex;
   justify-content: center;
@@ -1208,6 +1300,25 @@ body.show-tile-nums .tile-corner-num {
 .mj-tile.latest-discard {
   box-shadow: 0 0 0 2px #38bdf8, 0 0 12px rgba(56, 189, 248, 0.65), 0 2px 0 #8a8980;
   z-index: 2;
+}
+
+.mj-tile.tsumogiri {
+  filter: brightness(0.83) saturate(0.88);
+}
+
+.mj-tile.same-tile-hl {
+  box-shadow: 0 0 0 2.5px #22d3ee, 0 0 12px rgba(34, 211, 238, 0.72), 0 2px 0 #8a8980 !important;
+  z-index: 4;
+}
+
+.mj-tile.same-tile-hl::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(56, 189, 248, 0.34);
+  pointer-events: none;
+  z-index: 3;
 }
 
 .mj-tile.clickable {

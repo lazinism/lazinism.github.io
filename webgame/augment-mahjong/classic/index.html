@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>4인 리치마작 — 정통 무설치 리치마작</title>
-  <link rel="stylesheet" href="../style.css?v=1.0.3" />
+  <link rel="stylesheet" href="../style.css?v=1.0.4" />
 </head>
 <body>
   <div id="app">
@@ -48,6 +48,26 @@
                   <option value="hanchan">반장전 (8국)</option>
                 </select>
               </label>
+              <label class="opt-item">
+                <span>제한시간 (총+턴)</span>
+                <select id="single-timer-preset">
+                  <option value="20+5" selected>표준 (20+5초)</option>
+                  <option value="10+3">빠른 대전 (10+3초)</option>
+                  <option value="60+10">여유 (60+10초)</option>
+                  <option value="off">무제한</option>
+                  <option value="custom">직접 설정...</option>
+                </select>
+              </label>
+            </div>
+            <div id="single-custom-timer-wrap" class="custom-timer-row hidden">
+              <label class="opt-item">
+                <span>총 예비 시간(초)</span>
+                <input id="single-reserve-sec" type="number" min="0" max="300" value="20" />
+              </label>
+              <label class="opt-item">
+                <span>현재 턴 시간(초)</span>
+                <input id="single-turn-sec" type="number" min="1" max="60" value="5" />
+              </label>
             </div>
             <button id="btn-start-single" class="primary-btn full-btn" type="button">🀄 싱글 대국 시작</button>
           </div>
@@ -74,7 +94,7 @@
             <span>📱 위로 드래그 또는 2탭으로 타패</span>
           </div>
         </div>
-        <div class="version-tag" aria-label="게임 버전">v1.0.0</div>
+        <div class="version-tag" aria-label="게임 버전">v1.0.1</div>
       </section>
 
       <!-- Online Lobby Overlay -->
@@ -102,6 +122,26 @@
                 <option value="dongfeng">동풍전 (4국)</option>
                 <option value="hanchan">반장전 (8국)</option>
               </select>
+            </label>
+            <label class="opt-item">
+              <span>제한시간 (총+턴)</span>
+              <select id="lobby-timer-preset">
+                <option value="20+5" selected>표준 (20+5초)</option>
+                <option value="10+3">빠른 대전 (10+3초)</option>
+                <option value="60+10">여유 (60+10초)</option>
+                <option value="off">무제한</option>
+                <option value="custom">직접 설정...</option>
+              </select>
+            </label>
+          </div>
+          <div id="lobby-custom-timer-wrap" class="custom-timer-row hidden">
+            <label class="opt-item">
+              <span>총 예비 시간(초)</span>
+              <input id="lobby-reserve-sec" type="number" min="0" max="300" value="20" />
+            </label>
+            <label class="opt-item">
+              <span>현재 턴 시간(초)</span>
+              <input id="lobby-turn-sec" type="number" min="1" max="60" value="5" />
             </label>
           </div>
 
@@ -172,6 +212,10 @@
           </div>
 
           <section id="seat-self" class="self-area">
+            <div id="turn-timer-bar" class="turn-timer-bar hidden" aria-label="제한시간">
+              <span class="timer-text">⏱ <span id="timer-reserve-val" class="timer-reserve">20</span><span class="timer-plus">+</span><span id="timer-turn-val" class="timer-turn">5</span>초</span>
+              <div class="timer-track"><div id="timer-fill" class="timer-fill"></div></div>
+            </div>
             <div id="wait-hint-bar" class="wait-hint-bar hidden"></div>
             <div id="action-picker" class="action-picker hidden"></div>
             <div id="action-bar" class="action-bar hidden"></div>
@@ -244,7 +288,7 @@
             <button id="btn-gameover-home" class="secondary-btn" type="button">타이틀로</button>
           </div>
         </div>
-        <div class="version-tag" aria-label="게임 버전">v1.0.0</div>
+        <div class="version-tag" aria-label="게임 버전">v1.0.1</div>
       </section>
 
       <!-- Toast Notification -->
@@ -258,14 +302,14 @@
     }
   </script>
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-  <script src="constants.js?v=1.0.0"></script>
-  <script src="tiles.js?v=1.0.0"></script>
-  <script src="hand.js?v=1.0.0"></script>
-  <script src="yaku.js?v=1.0.0"></script>
-  <script src="ai.js?v=1.0.0"></script>
-  <script src="net.js?v=1.0.0"></script>
-  <script src="audio.js?v=1.0.0"></script>
-  <script src="ui.js?v=1.0.0"></script>
-  <script src="game.js?v=1.0.0"></script>
+  <script src="constants.js?v=1.0.1"></script>
+  <script src="tiles.js?v=1.0.1"></script>
+  <script src="hand.js?v=1.0.1"></script>
+  <script src="yaku.js?v=1.0.1"></script>
+  <script src="ai.js?v=1.0.1"></script>
+  <script src="net.js?v=1.0.1"></script>
+  <script src="audio.js?v=1.0.1"></script>
+  <script src="ui.js?v=1.0.1"></script>
+  <script src="game.js?v=1.0.1"></script>
 </body>
 </html>

@@ -14,6 +14,10 @@
   let callBannerTimer = null;
   let dragState = null;
   let suppressNextClick = false;
+  let lastAlertKey = '';
+  let timerAnimId = null;
+  let activeTimerSnapshot = null;
+  let timerUiPaused = false;
 
   let callbacks = {};
 
@@ -72,6 +76,7 @@
     if (opts.selected) classes.push('selected');
     if (opts.justDrew) classes.push('just-drew');
     if (opts.riichiSide) classes.push('riichi-side');
+    if (opts.tsumogiri) classes.push('tsumogiri');
     if (opts.latestDiscard) classes.push('latest-discard');
     if (opts.dimmed) classes.push('dimmed');
     if (opts.isDora) classes.push('dora-glow');
@@ -79,6 +84,9 @@
 
     el.className = classes.join(' ');
     el.title = T.tileLabel(tile);
+    if (typeof tile.kind === 'number' && tile.kind >= 0) {
+      el.dataset.tileKind = String(tile.kind);
+    }
 
     let cornerNumHtml = '';
     if (T.isNumberKind(tile.kind)) {
@@ -169,6 +177,7 @@
       const tileEl = createTileEl(d, {
         size: 'rv',
         riichiSide: Boolean(d.isRiichiTile),
+        tsumogiri: Boolean(d.isTsumogiri),
         latestDiscard: Boolean(lastDiscardId && d.id === lastDiscardId),
         isDora: doraSet.has(d.kind),
       });
@@ -320,12 +329,51 @@
     bar.classList.add('hidden');
   }
 
+  function maybePlayActionAlert(view) {
+    const acts = view.myActions || {};
+    const hasWin = Boolean(acts.ron || acts.tsumo);
+    const hasSpecial = Boolean(
+      acts.pon ||
+      acts.kan ||
+      (acts.chii && acts.chii.length > 0) ||
+      (acts.selfKans && acts.selfKans.length > 0) ||
+      acts.canRiichi
+    );
+
+    if (!hasWin && !hasSpecial) {
+      lastAlertKey = '';
+      return;
+    }
+
+    const me = view.players[view.mySeat] || {};
+    const flags = [
+      acts.ron ? 'RO' : '',
+      acts.tsumo ? 'TS' : '',
+      acts.kan ? 'DK' : '',
+      acts.pon ? 'PO' : '',
+      (acts.chii && acts.chii.length > 0) ? 'CH' : '',
+      (acts.selfKans && acts.selfKans.length > 0) ? 'SK' : '',
+      acts.canRiichi ? 'RI' : '',
+    ].join('');
+
+    const key = `${view.phase}|${view.roundWind}|${view.roundNum}|${view.remainingWall}|${view.lastDiscardTileId || ''}|${me.drawnTileId || ''}|${flags}`;
+    if (key === lastAlertKey) return;
+    lastAlertKey = key;
+
+    if (window.MjAudio) {
+      if (hasWin) window.MjAudio.playWinAlert();
+      else window.MjAudio.playAlert();
+    }
+  }
+
   function renderActionBar(view) {
     const bar = $('action-bar');
     const picker = $('action-picker');
     bar.innerHTML = '';
     picker.innerHTML = '';
     picker.classList.add('hidden');
+
+    maybePlayActionAlert(view);
 
     const acts = view.myActions || {};
     const btns = [];
@@ -581,10 +629,123 @@
 
     renderWaitHintBar(view, doraSet);
     renderActionBar(view);
+    syncSelectedTileHighlight(view);
+  }
+
+  function getSelectedTileKind(view) {
+    if (!view || !selectedTileId) return null;
+    const me = view.players && view.players[view.mySeat];
+    if (!me || !me.hand) return null;
+    const found = me.hand.find((t) => t.id === selectedTileId);
+    return found ? found.kind : null;
+  }
+
+  function highlightSameKindTiles(kind) {
+    const screen = $('game-screen');
+    if (!screen) return;
+    screen.querySelectorAll('.mj-tile.same-tile-hl').forEach((el) => el.classList.remove('same-tile-hl'));
+    if (typeof kind !== 'number' || !Number.isFinite(kind) || kind < 0) return;
+    const k = String(kind);
+    const targets = screen.querySelectorAll(
+      `.arena-river .mj-tile[data-tile-kind="${k}"], ` +
+      `.meld-group .mj-tile[data-tile-kind="${k}"], ` +
+      `#hud-dora .mj-tile[data-tile-kind="${k}"]`
+    );
+    targets.forEach((el) => el.classList.add('same-tile-hl'));
+  }
+
+  function syncSelectedTileHighlight(view) {
+    highlightSameKindTiles(getSelectedTileKind(view));
+  }
+
+  let latestRenderedView = null;
+  (function bindSameTileHoverDelegation() {
+    const screen = $('game-screen');
+    if (!screen) return;
+    screen.addEventListener('mouseover', (e) => {
+      if (e.target.closest('.modal-card')) return;
+      const tileEl = e.target.closest('.mj-tile[data-tile-kind]');
+      if (!tileEl) return;
+      highlightSameKindTiles(Number(tileEl.dataset.tileKind));
+    });
+    screen.addEventListener('mouseout', (e) => {
+      const fromTile = e.target.closest('.mj-tile[data-tile-kind]');
+      if (!fromTile) return;
+      const toTile = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('.mj-tile[data-tile-kind]') : null;
+      if (toTile && !toTile.closest('.modal-card')) return;
+      syncSelectedTileHighlight(latestRenderedView);
+    });
+  })();
+
+  function stopTurnTimerUI() {
+    if (timerAnimId) {
+      clearInterval(timerAnimId);
+      timerAnimId = null;
+    }
+    activeTimerSnapshot = null;
+    const bar = $('turn-timer-bar');
+    if (bar) bar.classList.add('hidden');
+  }
+
+  function updateTurnTimerDOM() {
+    const bar = $('turn-timer-bar');
+    if (!bar || !activeTimerSnapshot) return;
+    const snap = activeTimerSnapshot;
+    const elapsed = timerUiPaused ? snap.pausedElapsed : (Date.now() - snap.localStartMs);
+    const turnLeftMs = Math.max(0, snap.turnMs - elapsed);
+    const overflowMs = Math.max(0, elapsed - snap.turnMs);
+    const reserveLeftMs = Math.max(0, snap.reserveMs - overflowMs);
+
+    $('timer-reserve-val').textContent = String(Math.ceil(reserveLeftMs / 1000));
+    $('timer-turn-val').textContent = String(Math.ceil(turnLeftMs / 1000));
+
+    const usingReserve = turnLeftMs <= 0 && snap.reserveMs > 0;
+    const totalLeftSec = (turnLeftMs + reserveLeftMs) / 1000;
+    bar.classList.toggle('using-reserve', usingReserve);
+    bar.classList.toggle('danger', totalLeftSec <= 4);
+
+    let pct = 0;
+    if (!usingReserve && snap.turnMs > 0) pct = (turnLeftMs / snap.turnMs) * 100;
+    else if (snap.maxReserveMs > 0) pct = (reserveLeftMs / snap.maxReserveMs) * 100;
+    $('timer-fill').style.width = `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`;
+  }
+
+  function renderTurnTimer(myTimer) {
+    if (!myTimer || !myTimer.enabled) {
+      stopTurnTimerUI();
+      return;
+    }
+    const bar = $('turn-timer-bar');
+    if (!bar) return;
+
+    activeTimerSnapshot = {
+      turnMs: myTimer.turnMs,
+      reserveMs: myTimer.reserveMs,
+      maxReserveMs: myTimer.maxReserveMs || myTimer.reserveMs || 1,
+      localStartMs: Date.now() - (myTimer.elapsedMs || 0),
+      pausedElapsed: myTimer.elapsedMs || 0,
+    };
+    bar.classList.remove('hidden');
+    updateTurnTimerDOM();
+
+    if (!timerAnimId) {
+      timerAnimId = setInterval(updateTurnTimerDOM, 100);
+    }
+  }
+
+  function setTimerPaused(isPaused) {
+    if (isPaused && activeTimerSnapshot && !timerUiPaused) {
+      activeTimerSnapshot.pausedElapsed = Date.now() - activeTimerSnapshot.localStartMs;
+    } else if (!isPaused && activeTimerSnapshot && timerUiPaused) {
+      activeTimerSnapshot.localStartMs = Date.now() - activeTimerSnapshot.pausedElapsed;
+    }
+    timerUiPaused = Boolean(isPaused);
+    updateTurnTimerDOM();
   }
 
   function renderGame(view) {
     if (!view) return;
+    latestRenderedView = view;
     cleanupDrag();
     if (view.phase !== 'DISCARD' || view.currentTurn !== view.mySeat) {
       riichiSelectMode = false;
@@ -598,6 +759,7 @@
     renderCenter(view);
     renderArenaRivers(view, doraSet);
     renderSelfSeat(view, doraSet);
+    renderTurnTimer(view.myTimer);
     renderResultModal(view);
   }
 
@@ -706,7 +868,14 @@
       slots.appendChild(div);
     }
     $('lobby-match-length').value = lobbyState.matchLength;
+    $('lobby-timer-preset').value = lobbyState.timerPreset || '20+5';
+    $('lobby-reserve-sec').value = String(lobbyState.reserveSec ?? 20);
+    $('lobby-turn-sec').value = String(lobbyState.turnSec ?? 5);
+    $('lobby-custom-timer-wrap').classList.toggle('hidden', $('lobby-timer-preset').value !== 'custom');
     $('lobby-match-length').disabled = !isHost;
+    $('lobby-timer-preset').disabled = !isHost;
+    $('lobby-reserve-sec').disabled = !isHost;
+    $('lobby-turn-sec').disabled = !isHost;
     $('btn-lobby-start').classList.toggle('hidden', !isHost);
     $('lobby-wait-note').classList.toggle('hidden', isHost);
     const humans = lobbyState.seats.filter((s) => s && !s.isBot).length;
@@ -737,6 +906,8 @@
 
   function clearSelection() {
     cleanupDrag();
+    stopTurnTimerUI();
+    lastAlertKey = '';
     selectedTileId = null;
     hoveredTileId = null;
     riichiSelectMode = false;
@@ -762,6 +933,7 @@
     renderLobby,
     renderGameOver,
     clearSelection,
+    setTimerPaused,
     getSelectedTileId: () => selectedTileId,
     getRiichiSelectMode: () => riichiSelectMode,
     toggleRiichiMode: () => { riichiSelectMode = !riichiSelectMode; selectedTileId = null; },
